@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+## [8.1.4] - 2026-12-04
+
+### Fixed
+
+- **配置自愈是死代码**：`repairConfig` 只被测试调用，产品 UI 路径从不触发。配置一旦
+  被写坏，面板不会自愈，用户只能手动删文件。在面板挂载的 `useEffect` 里接一次自检
+  调用（内部有 `_repairing` 重入锁，不会循环）。
+- **宿主未就绪时自愈不补跑**：挂载瞬间若 `snap.writable` 为 false，`repairConfig` 会
+  静默返回 false 且此后没有任何补跑时机。改为监听 `state.status`，首次进入 ready 时
+  补一次，用 ref 防重复。
+- **`form` 在 `whileServed` 之外取值**：与同函数内的 `localeForm` 不对称。若 `apply`
+  执行时命名空间尚未 serve，`form` 会是 undefined 并被闭包永久捕获，面板长期不可用。
+  移入回调内。
+- **`dsh.client.inject` 缺 `@deepseek-ai/dsh-client-ui-primitives`**：`lib/client.js`
+  依赖它但未声明，宿主收窄模块表后配置面板会静默消失。已补齐。
+
+### Changed
+
+- devDependencies 的 `@deepseek-ai/cordis` 从 `~4.1.0` 对齐到宿主运行版本
+  `4.2.0-alpha.2`。代码只用 `import type`，无运行时风险。
+
 ## [8.1.3] - 2026-11-25
 
 ### Changed
