@@ -193,6 +193,40 @@ console.log(`[verify] boundary self-check ${specReport.passed}/${specReport.tota
 if (!specReport.ok) ok = false
 
 // ---------------------------------------------------------------------------
+// 3.5 KNOWN_SKILLS 必须与 skills/ 目录逐一对上
+//
+// 三份技能清单里，SKILL_CATALOG 由 build-client 守住、EXPECTED_SKILL_COUNT 由
+// 本文件第 2 段守住，唯独 KNOWN_SKILLS 一直没有门禁。
+// 它一旦落后于 skills/，后果是双重静默：
+//   - 读侧 extractCleanDisabled 用 `if (!KNOWN_SKILLS.has(key)) continue`
+//     丢掉这个技能的 disabled=true，模型侧永远认为它开着，用户关不掉；
+//   - 判损坏侧把「未知键」当成坏配置，面板一挂载就把这条偏好 unset 掉，
+//     用户此前的禁用选择被静默擦除。
+// 放在构建门禁里暴露，比等到运行时擦数据便宜得多。
+// ---------------------------------------------------------------------------
+
+console.log('[verify] KNOWN_SKILLS vs skills/ check')
+const { KNOWN_SKILLS } = await import('../lib/switches.js')
+const knownNames = [...KNOWN_SKILLS].sort()
+// 目录名即技能名，改名前后的漂移由上面的 nameDrift 检查单独报告
+const dirNames = report.entries.map((e) => e.directoryName).sort()
+const missingInKnown = dirNames.filter((n) => !KNOWN_SKILLS.has(n))
+const extraInKnown = knownNames.filter((n) => !dirNames.includes(n))
+
+if (missingInKnown.length === 0 && extraInKnown.length === 0) {
+  console.log(`[verify] KNOWN_SKILLS matches skills/ (${dirNames.length} each) -> PASS\n`)
+} else {
+  if (missingInKnown.length > 0) {
+    console.error(`[verify] skills/ 里有、KNOWN_SKILLS 里没有: ${missingInKnown.join(', ')}`)
+  }
+  if (extraInKnown.length > 0) {
+    console.error(`[verify] KNOWN_SKILLS 里有、skills/ 里没有: ${extraInKnown.join(', ')}`)
+  }
+  console.error('[verify] KNOWN_SKILLS 与 skills/ 不一致 -> FAIL（新增或删除技能时必须同步这份清单）\n')
+  ok = false
+}
+
+// ---------------------------------------------------------------------------
 // 4. 全仓无 Emoji / 图形状态符号硬扫描（符号契约）
 // ---------------------------------------------------------------------------
 
