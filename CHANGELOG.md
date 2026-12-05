@@ -6,6 +6,42 @@
 
 ## [Unreleased]
 
+## [8.1.5] - 2026-12-05
+
+### Fixed
+
+- **面板语言选择器读错层级，宿主切英文时面板仍按中文回退**：
+  `useLocaleActive` 的选择器收到的是 `ConfigFormSnapshot`
+  （`{status, value, revision, writable, ...}`），不是裸配置值。原代码直接读
+  `v.preference`，该字段恒为 `undefined`，于是 `hostActive` 永远返回 `'zh'`，
+  `langUnsetHint` 与技能可见性回退全部受影响。现先下钻到 `v.value`，取不到时
+  再退回 `v` 本身，兼容两种形态。
+
+- **`disabled` 整个字段类型坏掉时 `repairConfig` 永远修不好**：当 `disabled`
+  是字符串/数组/数字（正是 `isConfigCorrupted` 判定为损坏的情形），旧代码进不去
+  多数分支：`extractCleanDisabled` 对非对象返回空字典生成不出 `set`，
+  `rawDisabled` 又因 `typeof !== 'object'` 生成不出 `unset`。结果 `ops` 恒为空，
+  `repairConfig` 直接返回 false，配置永远停在损坏态，面板显示全开而磁盘仍是脏值。
+  现在非 plain object 时显式 unset 整个字段，让 schema 默认值 `{}` 接管。
+
+- **客户端产物门禁缺 `require` 比对**：宿主按 `dsh.client.inject` 收窄浏览器
+  模块表；产物 require 了却没声明的包会让整个 client factory 加载失败、配置面板
+  静默消失。这是真实发生过的缺陷，但原有门禁只检查语法、factory 形态、命名空间、
+  样式、i18n、图标，唯独不查 require 与声明集合的关系。现新增第 (7) 段比对。
+
+- **`KNOWN_SKILLS` 是三份技能清单里唯一没有门禁的**：`SKILL_CATALOG` 由
+  build-client 守住、`EXPECTED_SKILL_COUNT` 由 verify 守住，唯独 `KNOWN_SKILLS`
+  没有。它一旦落后于 `skills/`，读侧 `extractCleanDisabled` 会丢掉该技能的
+  `disabled=true`（用户关不掉），判损坏侧又把「未知键」当坏配置 unset 掉
+  （用户此前的禁用选择被静默擦除）。现 `verify.mjs` 新增第 3.5 段做集合相等比较。
+
+### Changed
+
+- **CI 改跑完整的 `pnpm verify`**：原来是 `pnpm test && verify.mjs &&
+  check-skill-switches.mjs` 三段，但 `ci.yml` 只执行中间那段。配置自愈
+  TC-R01..R08、客户端状态机 TC-01..TC-10、技能开关端到端实测全都不在 CI
+  覆盖内——CI 绿的原因不是它们通过了，而是它们根本没跑。现改为 `pnpm verify`。
+
 ## [8.1.4] - 2026-12-04
 
 ### Fixed
