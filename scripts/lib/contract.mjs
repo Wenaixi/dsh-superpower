@@ -641,6 +641,46 @@ export class SkillContractChecker {
     } else {
       record(sourceRel, true, '单开关契约齐全')
     }
+
+    // (7) 客户端 require 清单必须落在声明集合内。
+    //     宿主按 dsh.client.inject 收窄浏览器模块表；产物里 require 了却没声明
+    //     的包，会让整个 client factory 加载失败、配置面板静默消失。这是历史上
+    //     真实发生过的缺陷，光靠人工 review 守不住，必须进机器门禁。
+    const requireIssues = []
+    let pkg = null
+    try {
+      pkg = JSON.parse(readFileSync(join(this.rootDir, 'package.json'), 'utf8'))
+    } catch (err) {
+      requireIssues.push('package.json 读取失败: ' + (err?.message ?? String(err)))
+    }
+    if (pkg !== null) {
+      const declared = new Set()
+      for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
+        for (const name of Object.keys(pkg[field] ?? {})) declared.add(name)
+      }
+      for (const name of (pkg.dsh?.client?.inject ?? [])) declared.add(name)
+      const required = new Set()
+      for (const match of source.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+        required.add(match[1])
+      }
+      for (const spec of required) {
+        // react 及其子路径由宿主全局提供，属官方例外。
+        if (spec === 'react' || spec.startsWith('react/')) continue
+        // 相对路径引用是产物内部结构，与模块表无关。
+        if (spec.startsWith('.') || spec.startsWith('node:')) continue
+        const pkgName = spec.startsWith('@')
+          ? spec.split('/').slice(0, 2).join('/')
+          : spec.split('/')[0]
+        if (!declared.has(pkgName)) {
+          requireIssues.push('产物 require 了未声明的包 ' + spec + '（缺 dsh.client.inject 或依赖声明会让面板静默消失）')
+        }
+      }
+    }
+    if (requireIssues.length > 0) {
+      record(clientRel, false, requireIssues.join('；'))
+    } else {
+      record(clientRel, true, '产物 require 清单均已声明')
+    }
     return results
   }
   // 7. 技能正文不得复活自建 HTTP 服务
