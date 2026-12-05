@@ -27,7 +27,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
-      - run: node scripts/verify.mjs
+      # 跑完整的 verify（= pnpm test && verify.mjs && check-skill-switches.mjs）。
+      # 早先这里只跑 verify.mjs 这一段，于是配置自愈 TC-R01..R08、客户端状态机
+      # TC-01..TC-10、技能开关端到端实测全都不在 CI 覆盖内——CI 绿的原因不是
+      # 它们通过了，而是它们根本没跑。
+      - run: pnpm verify
 
       # 打包自检：产物体积与内容
       - run: npm pack --dry-run
