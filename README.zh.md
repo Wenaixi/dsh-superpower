@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-superpower?label=npm)](https://www.npmjs.com/package/@wenaixi/dsh-superpower)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-v0.2.1--rc.2-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
 [![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
 
@@ -18,16 +18,16 @@
 
 ```bash
 # A — npm（推荐，自动装最新）
-dsh plugin --profile web add @wenaixi/dsh-superpower
+dsh plugin --profile <profile> add @wenaixi/dsh-superpower
 
 # B — GitHub 直装（绕过镜像延迟）
-dsh plugin --profile web add github:Wenaixi/dsh-superpower
+dsh plugin --profile <profile> add github:Wenaixi/dsh-superpower
 
 # 验证
-dsh --profile web --dump-config | grep -A2 "@wenaixi/dsh-superpower"
+dsh --profile <profile> --dump-config | grep -A2 "@wenaixi/dsh-superpower"
 # # == @wenaixi/dsh-superpower / - id: superpowers
 
-dsh --profile web  # 进会话，技能自动可用
+dsh --profile <profile>  # 进会话，技能自动可用
 ```
 
 要锁版本就在包名后加 `@<version>` 或 `#v<version>`（具体版本以 `npm view @wenaixi/dsh-superpower version` 当前发布为准）。
@@ -40,12 +40,12 @@ dsh --profile web  # 进会话，技能自动可用
 ```bash
 git clone https://github.com/Wenaixi/dsh-superpower && cd dsh-superpower
 pnpm install && pnpm build && node scripts/verify.mjs   # 末行打印 ALL PASS
-dsh plugin --profile web add ./                           # 本地路径安装
-pnpm pack && dsh plugin --profile web add ./wenaixi-dsh-superpower-*.tgz
+dsh plugin --profile <profile> add ./                           # 本地路径安装
+pnpm pack && dsh plugin --profile <profile> add ./wenaixi-dsh-superpower-*.tgz
 
 # 更新 / 卸载
-dsh plugin --profile web add @wenaixi/dsh-superpower
-dsh plugin --profile web remove @wenaixi/dsh-superpower
+dsh plugin --profile <profile> add @wenaixi/dsh-superpower
+dsh plugin --profile <profile> remove @wenaixi/dsh-superpower
 ```
 
 ## 是什么
@@ -126,7 +126,7 @@ node scripts/check-skill-switches.mjs
 # 上游同步全量复核（deep + tokens 双绿）
 node scripts/review-sync.mjs
 
-dsh --profile web --dump-config  # 断言 "# == @wenaixi/dsh-superpower"
+dsh --profile <profile> --dump-config  # 断言 "# == @wenaixi/dsh-superpower"
 ```
 
 ### 浏览器端验证

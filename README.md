@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-superpower?label=npm)](https://www.npmjs.com/package/@wenaixi/dsh-superpower)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-v0.2.1--rc.2-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
 [![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
 
@@ -14,26 +14,34 @@ A DSH port of [obra/superpowers](https://github.com/obra/superpowers). 15 skills
 
 ## Install
 
-Needs the dsh runtime (adapted to latest `v0.2.1-rc.2` / `>=0.2.0-rc.2` via `npm i -g @deepseek-ai/dsh`); Node and pnpm floors are in the badges above. Examples use the `web` profile; substitute your own profile name.
+Requires the dsh runtime (`npm i -g @deepseek-ai/dsh`); Node and pnpm floors are in the badges above.
+
+The commands below use `<profile>` as a placeholder — replace it with the name of the profile you actually run (`web`, `tui`, `headless`, or any custom one under `$DSH_HOME/profiles`). Every `dsh` subcommand takes it via `--profile`.
 
 ```bash
 # A - npm (recommended, always latest)
-dsh plugin --profile web add @wenaixi/dsh-superpower@8.1.2
+dsh plugin --profile <profile> add @wenaixi/dsh-superpower
 
 # A2 - the unscoped name, same version, same code
-dsh plugin --profile web add dsh-superpower@8.1.2
+dsh plugin --profile <profile> add dsh-superpower
 
 # B - GitHub (bypasses mirror lag)
-dsh plugin --profile web add github:Wenaixi/dsh-superpower
+dsh plugin --profile <profile> add github:Wenaixi/dsh-superpower
 
-# Verify
-dsh --profile web --dump-config | grep -A2 "@wenaixi/dsh-superpower"
+# Verify the bundle landed in the composed config
+dsh --profile <profile> --dump-config | grep -A2 "@wenaixi/dsh-superpower"
 # # == @wenaixi/dsh-superpower / - id: superpowers
 
-dsh --profile web  # skills are available immediately
+dsh --profile <profile>  # skills are available immediately
 ```
 
-Pin a version by appending `@<version>` or `#v<version>` (the version currently published; check `npm view @wenaixi/dsh-superpower version`).
+To install a **specific** version instead of the latest, append `@<version>` or `#v<version>`:
+
+```bash
+dsh plugin --profile <profile> add @wenaixi/dsh-superpower@<version>
+```
+
+Check what versions exist with `npm view @wenaixi/dsh-superpower versions`.
 
 > **Note on package name**: both `@wenaixi/dsh-superpower` and the unscoped `dsh-superpower` are published from the same source at the same version, so either name works. Install one of them, not both: they carry the same `cordis.patch.yml` entry id (`superpowers`), and a profile that mounts both would have the second layer shadow the first.
 
@@ -43,12 +51,12 @@ Local development or offline install:
 ```bash
 git clone https://github.com/Wenaixi/dsh-superpower && cd dsh-superpower
 pnpm install && pnpm build && node scripts/verify.mjs   # prints ALL PASS
-dsh plugin --profile web add ./                           # install from local path
-pnpm pack && dsh plugin --profile web add ./wenaixi-dsh-superpower-*.tgz
+dsh plugin --profile <profile> add ./                   # install from local path
+pnpm pack && dsh plugin --profile <profile> add ./wenaixi-dsh-superpower-*.tgz
 
 # Update / remove
-dsh plugin --profile web add @wenaixi/dsh-superpower
-dsh plugin --profile web remove @wenaixi/dsh-superpower
+dsh plugin --profile <profile> add @wenaixi/dsh-superpower
+dsh plugin --profile <profile> remove @wenaixi/dsh-superpower
 ```
 
 ## What it is
@@ -126,7 +134,7 @@ node scripts/check-skill-switches.mjs
 # Full upstream sync review (deep + tokens both green)
 node scripts/review-sync.mjs
 
-dsh --profile web --dump-config  # assert "# == @wenaixi/dsh-superpower"
+dsh --profile <profile> --dump-config  # assert "# == @wenaixi/dsh-superpower"
 ```
 
 ### Browser verification
