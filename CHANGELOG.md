@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [8.1.6] - 2026-12-06
+
+### Changed
+
+- **`engines.dsh` 补上版本上限 `<0.3.0-0`**：此前只有下限 `>=0.2.2-rc.1`，宿主升到
+  0.3 系列时包管理器仍会判定为兼容，装上不兼容的版本却没有明确拒绝。现在区间为
+  `>=0.2.2-rc.1 <=0.2.3-alpha.4`，与宿主闸门的 `includePrerelease` 判定一致。
+- **README 安装段改为通用写法**：此前 9 处写死 `--profile web`，还带一个已经过期的
+  版本号。现在统一为 `--profile <profile>` 占位符，并说明可替换为 `web`、`tui`、
+  `headless` 或 `$DSH_HOME/profiles` 下任意自定义名；具体版本的安装方式单列一节。
+- **DSH 徽章改为自动提取**：新增 `scripts/update-badges.mjs`，徽章文本由
+  `engines.dsh` 推导（当前显示 `0.2.x`），避免同一仓库两个 README 徽章不一致。
+
 ## [8.1.5] - 2026-12-05
 
 ### Fixed

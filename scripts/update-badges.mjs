@@ -18,10 +18,21 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url)) + '/..';
 
-/** 从 engines.dsh 推导徽章文本。 */
+/**
+ * 从 engines.dsh 推导徽章文本。
+ *
+ * 三种形态，按优先级：
+ *   1. 闭区间上限 `<=X`：X 就是「支持的最高版本」，原样显示。这是首选写法——
+ *      它把「实测到哪一版为止」说得最清楚，而 `<0.3.0-0` 这种只看主次版本。
+ *   2. 开区间上限 `<X.Y.Z`：归约成该系列，`<0.3.0-0` -> `0.2.x`。
+ *   3. 无上限：如实写明从哪个版本起，`>=0.2.2-rc.1` -> `0.2.2-rc.1+`。
+ */
 export function badgeText(enginesDsh) {
   if (typeof enginesDsh !== 'string' || enginesDsh.trim() === '') return null;
-  // 取上限：`<0.3.0-0` 这类
+  // 1. `<=0.2.3-alpha.4` 这类闭区间：直接就是最能说明问题的那个版本号
+  const inclusive = enginesDsh.match(/<=\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  if (inclusive) return inclusive[1];
+  // 2. 取排他上限：`<0.3.0-0` 这类
   const upper = enginesDsh.match(/<(\d+)\.(\d+)\./);
   if (upper) {
     const major = Number(upper[1]);
@@ -30,8 +41,8 @@ export function badgeText(enginesDsh) {
     const shownMinor = minor > 0 ? minor - 1 : 0;
     return `${major}.${shownMinor}.x`;
   }
-  // 没有上限：如实写明从哪个版本起
-  const lower = enginesDsh.match(/>=?(\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  // 3. 没有上限：如实写明从哪个版本起
+  const lower = enginesDsh.match(/>=?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/);
   return lower ? `${lower[1]}+` : null;
 }
 
@@ -41,10 +52,14 @@ function escapeBadge(text) {
 }
 
 const BADGE_RE = /\[!\[DSH\]\(https:\/\/img\.shields\.io\/badge\/DSH-[^)]*\)\]\(https:\/\/github\.com\/deepseek-ai\/deepseek-harness\)/g;
+// 有的 README（searchfuse）整排徽章写成 HTML，同一条目两种形态都要能管到。
+const BADGE_HTML_RE = /<a href="https:\/\/github\.com\/deepseek-ai\/deepseek-harness"><img src="https:\/\/img\.shields\.io\/badge\/DSH-[^"]*"[^>]*><\/a>/g;
 
 export function rewriteReadme(text, label) {
-  const badge = `[![DSH](https://img.shields.io/badge/DSH-${escapeBadge(label)}-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)`;
-  return text.replace(BADGE_RE, badge);
+  const escaped = escapeBadge(label);
+  const badge = `[![DSH](https://img.shields.io/badge/DSH-${escaped}-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)`;
+  const badgeHtml = `<a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/DSH-${escaped}-7c3aed?style=flat-square" alt="DSH"></a>`;
+  return text.replace(BADGE_RE, badge).replace(BADGE_HTML_RE, badgeHtml);
 }
 
 function main() {
