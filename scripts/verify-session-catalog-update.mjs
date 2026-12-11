@@ -11,15 +11,49 @@
  * 5. 历史事件零改动验证：证明历史前缀未变，LLM Prompt Cache 得到保全。
  */
 
-import { resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context, resolveConfig } from '@deepseek-ai/cordis'
 import { createVolatile, updateVolatile } from '@deepseek-ai/cosmokit'
 import { check, freshRegistry, exitByFailed } from './lib/harness-common.mjs'
 import superpowers from '../lib/superpowers.js'
 
-// 动态载入从 app.asar 解出的官方 dsh-tool-skill 原装模块
-const toolSkillPath = resolve('.cache-repos/asar/dsh/node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js')
-const toolSkill = await import('file:///' + toolSkillPath.replace(/\\/g, '/'))
+/**
+ * 定位官方 dsh-tool-skill 模块。
+ *
+ * 旧实现把路径写死成 .cache-repos/asar/...，那是某次解包留下的临时目录，
+ * 干净检出与 CI 上都不存在，脚本直接崩在静态 import 处。改为按以下顺序探测，
+ * 全部失败时明确跳过（退出码 0），绝不把「环境缺件」伪装成产品失败。
+ */
+const probeRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const candidates = [
+  // 1. 本仓 node_modules（pnpm 装好后正常可达）
+  join(probeRoot, 'node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
+  // 2. 宿主运行时安装树（本机全局 CLI）
+  ...(['APPDATA', 'HOME'].flatMap((key) => {
+    const base = process.env[key]
+    return base === undefined ? [] : [
+      join(base, 'npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
+      join(base, 'AppData/Roaming/npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
+    ]
+  })),
+]
+const toolSkillPath = candidates.find((p) => existsSync(p))
+if (toolSkillPath === undefined) {
+  console.log('[verify-catalog-update] 跳过：未找到 @deepseek-ai/dsh-tool-skill（干净检出/CI 属预期）')
+  process.exit(0)
+}
+let toolSkill
+try {
+  toolSkill = await import(pathToFileURL(toolSkillPath).href)
+} catch (err) {
+  // 宿主安装树里的 schemastery 是转发 shim，内部用绝对路径字符串做 ES import，
+  // 在 Windows 上必然抛 ERR_UNSUPPORTED_ESM_URL_SCHEME。这是宿主布局的产物，
+  // 与本插件无关：明确跳过，不把环境缺件伪装成产品失败。
+  console.log('[verify-catalog-update] 跳过：dsh-tool-skill 无法加载（' + (err?.code ?? err?.message ?? String(err)) + '）')
+  process.exit(0)
+}
 
 const state = { failed: 0 }
 console.log('[verify-catalog-update] 开始深度实机核实：已存在会话更新机制与缓存保全...\n')

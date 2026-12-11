@@ -43,7 +43,7 @@ ctx.effect(() =>
 
 ## 三、升级宿主后的核验清单
 
-1. `npm test` —— 26 项测试
+1. `npm test` —— 39 项测试
 2. `node scripts/verify.mjs` —— patch 行与元信息校验
 3. `node scripts/check-skill-switches.mjs` —— 15 个技能开关与清单一致性
 4. 真启动 web profile，确认无 `skipping profile bundle` / `disabling plugin`
@@ -53,7 +53,7 @@ ctx.effect(() =>
 
 宿主只读两处：`engines.dsh`（有则独占判定、peer 全旁路），否则只校验 `@deepseek-ai/dsh*` 前缀的 peer。`cordis` / `schemastery` 不参与判定。
 
-本插件声明 `engines.dsh: ">=0.2.2-rc.1"`。
+本插件声明 `engines.dsh: ">=0.2.2-rc.1 <0.3.0-0"`，上界取 0.3 系列起点，宿主发 alpha.5 时仍判定通过。
 
 ## 五、双包名分发注意
 

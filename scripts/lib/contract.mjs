@@ -484,9 +484,13 @@ export class SkillContractChecker {
     if (!/document\.head\.appendChild\(/.test(source)) {
       styleIssues.push('缺少 document.head.appendChild')
     }
-    if (!/data-plugin-css/.test(source) && !/dataset\.pluginCss/.test(source)) {
-      styleIssues.push('缺少 data-plugin-css 标记（宿主据此回收样式）')
-    }
+    // 标记判定下沉到 styleContractIssues 这个唯一出口。
+    // 旧实现这里直接要求 data-plugin-css / dataset.pluginCss，而宿主
+    // （dsh-client-ui-renderer 的 document-styles.ts）只认 data-plugin(owner) +
+    // data-path(path) 这一对属性，data-plugin-css 那套 API 根本不存在。
+    // 把错误的契约写成判据，等于强迫代码遵守一个宿主不认的标记，
+    // 同时让正确实现被判失败。改为共用同一出口，避免两处规则再次分叉。
+    styleIssues.push(...SkillContractChecker.styleContractIssues(source))
     if (/--dsw-static-/.test(source)) {
       styleIssues.push('样式引用了 --dsw-static-* 原始色板，将与主题脱钩')
     }
@@ -655,7 +659,11 @@ export class SkillContractChecker {
     }
     if (pkg !== null) {
       const declared = new Set()
-      for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
+      // devDependencies 不计入放行集：浏览器模块表只由宿主提供 inject、peerDependencies
+      // 与运行时 dependencies 里的包，devDep 在生产宿主里根本不存在。把它算进放行集
+      // 等于让「产物 require 了只有开发期才有的包」通过门禁，后果是 client factory
+      // 加载失败、配置面板静默消失（历史上真实复发过三次）。
+      for (const field of ['dependencies', 'peerDependencies']) {
         for (const name of Object.keys(pkg[field] ?? {})) declared.add(name)
       }
       for (const name of (pkg.dsh?.client?.inject ?? [])) declared.add(name)
@@ -695,6 +703,50 @@ export class SkillContractChecker {
    *
    * @returns {Promise<Array<{ file: string, marker: string }>>} 违例清单，为空表示通过
    */
+  /**
+   * 样式注入与回收契约的静态判据（S2-1 门禁本体）。
+   *
+   * 宿主唯一实现是 dsh-client-ui-renderer 的 src/client/styles/document-styles.ts：
+   * 标记为 data-plugin(owner) + data-path(path)，宿主只回收自己 records 内的节点，
+   * 不扫描 DOM，也不存在 data-plugin-css 这套 API。
+   *
+   * 三条判据：
+   *   (a) 不得出现宿主不存在的 data-plugin-css；
+   *   (b) 必须用 data-plugin + data-path 这一对真实标记；
+   *   (c) disposer 内必须删除自己的节点（出现 remove() 调用）。
+   *
+   * 关键：检查前先剥掉注释。旧规则按裸 includes 判定，会被注释里的字面量满足，
+   * 等于永不失败——这是本条测试专门覆盖的坑。
+   *
+   * @param {string} source 待检查的源码或产物文本
+   * @returns {string[]} 违例清单，为空表示通过
+   */
+  static styleContractIssues(source) {
+    const issues = []
+    if (typeof source !== 'string' || source === '') {
+      return ['输入不是非空字符串，无法判定样式回收契约']
+    }
+    // 先剥注释，否则注释里的字面量会把门禁骗过去（旧规则的真实缺陷）。
+    const stripped = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+    // (a) 宿主不存在的 API
+    if (stripped.includes('data-plugin-css')) {
+      issues.push('仍在使用宿主不存在的 data-plugin-css 标记，宿主不会回收该样式节点')
+    }
+    // (b) 必须用真实标记对
+    const hasPluginAttr = /dataset\.plugin\s*=/.test(stripped) || /data-plugin=/.test(stripped)
+    const hasPathAttr = /dataset\.path\s*=/.test(stripped) || /data-path=/.test(stripped)
+    if (!hasPluginAttr || !hasPathAttr) {
+      issues.push('缺少宿主认的标记对 data-plugin(owner) + data-path(path)，宿主无法定位并回收该节点')
+    }
+    // (c) 必须有 disposer 删除自己
+    if (!/\.remove\(\)/.test(stripped)) {
+      issues.push('缺少 disposer 内的节点移除（.remove()），卸载后样式节点会残留')
+    }
+    return issues
+  }
+
   async checkNoSelfHostedService() {
     const hits = []
     const walk = async (dir) => {

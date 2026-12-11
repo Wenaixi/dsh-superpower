@@ -106,8 +106,13 @@ window.__ModuleLoader__.load({
       langUnsetHint: 'Not set: follows host interface language ({lang}); switch explicitly above. Switches only skill descriptions (visible when typing "/" and to model); skill bodies stay English.',
     };
 
-    /* 官方样式注入契约：style[data-plugin-css="<包名>/<文件名>"]，宿主据此在
-       插件卸载时回收。tagId 用包名当前缀，避免与其它插件的模块化类名撞车。 */
+    /* 官方样式注入契约：宿主唯一实现是 dsh-client-ui-renderer 的
+       src/client/styles/document-styles.ts，它认的标记是 data-plugin(owner) +
+       data-path(path) 这一对属性，并且只回收自己 records 内的节点，不扫描 DOM。
+       历史上这里曾用过一套宿主并不存在的旧标记 API（形如 data-plugin- 加后缀那种写法），
+       写错的后果是
+       样式节点永不被回收，卸载后残留在文档里。见下方第 66x 行处按真实标记的实现。
+       CSS_ID 用包名作前缀，避免与其它插件的模块化类名撞车。 */
     var CSS_ID = PACKAGE_NAME + '/SkillSwitchPanel.module.css';
     var CSS = [
       /* @wenaixi/dsh-superpower 技能开关面板：配色与字阶全部取自 DSH 语义别名，随主题自动切换 */
@@ -657,16 +662,24 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'superpowers: dictionaries');
 
       /* 注入面板样式。必须真注入：类名只写在 CSS 字符串里而不落进 <head>，
-         面板会退回浏览器默认样式（16px 正文、无行高、无分隔线），且无任何报错。 */
+         面板会退回浏览器默认样式（16px 正文、无行高、无分隔线），且无任何报错。
+         标记用宿主真实认的 data-plugin(owner) + data-path(path) 一对属性：宿主
+         DocumentStyles 按这对键登记与回收，它不扫描 DOM 上已有的标签。
+         回收由 ctx.effect 的 disposer 负责，重复 apply 时先复用同键节点避免叠加。 */
       if (typeof document !== 'undefined') {
-        var tag = document.querySelector('style[data-plugin-css=' + JSON.stringify(CSS_ID) + ']');
-        if (!tag) {
-          tag = document.createElement('style');
-          tag.dataset.plugin = PACKAGE_NAME;
-          tag.dataset.pluginCss = CSS_ID;
-          document.head.appendChild(tag);
-        }
-        tag.textContent = CSS;
+        ctx.effect(() => {
+          var tag = document.querySelector('style[data-plugin=' + JSON.stringify(PACKAGE_NAME) + '][data-path=' + JSON.stringify(CSS_ID) + ']');
+          if (!tag) {
+            tag = document.createElement('style');
+            tag.dataset.plugin = PACKAGE_NAME;
+            tag.dataset.path = CSS_ID;
+            document.head.appendChild(tag);
+          }
+          tag.textContent = CSS;
+          return () => {
+            tag.remove();
+          };
+        }, 'superpowers: panel styles');
       }
 
       /* 宿主语言选择器：读 locale 命名空间的 preference（volatile）。

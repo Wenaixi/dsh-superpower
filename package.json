@@ -13,6 +13,8 @@
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "LICENSE"
   ],
   "publishConfig": {
@@ -25,7 +27,7 @@
     "lint": "eslint src --ext .ts 2>&1 || echo \"(no eslint config — skipped)\"",
     "prepare": "npm run build",
     "prepack": "npm run build",
-    "verify": "pnpm test && node scripts/verify.mjs && node scripts/check-skill-switches.mjs"
+    "verify": "pnpm test && node scripts/verify.mjs && node scripts/check-skill-switches.mjs && node scripts/check-same-name-priority.mjs"
   },
   "dsh": {
     "bundle": {
@@ -51,10 +53,10 @@
     "react": "^18.2.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0-alpha.2",
-    "@deepseek-ai/cosmokit": "~1.8.5",
-    "@deepseek-ai/dsh-skill": "0.2.2-rc.1",
-    "@deepseek-ai/schemastery": "3.19.0",
+    "@deepseek-ai/cordis": "4.2.0-alpha.3",
+    "@deepseek-ai/cosmokit": "~1.10.0-alpha.3",
+    "@deepseek-ai/dsh-skill": "0.2.3-alpha.4",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.3",
     "@types/node": "^22.0.0",
     "typescript": "^5.6.0"
   },
@@ -77,7 +79,7 @@
   ],
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.2-rc.1 <=0.2.3-alpha.4"
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
   },
   "exports": {
     ".": {
