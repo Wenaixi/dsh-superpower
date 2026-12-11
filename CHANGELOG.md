@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 补齐缺失的客户端样式回收契约门禁：`SkillContractChecker.styleContractIssues` 此前只有测试用例、实现侧从未落地，
+  导致 `npm test` 恒失败、`npm run verify` 第一步即红，样式回收契约完全没有机器防线。
+- 删除 `checkClientArtifact` 里要求 `data-plugin-css` 的旧内联判据，改为委托上述唯一出口。
+  此前同一契约存在两个互相冲突的出口：一个要求必须有 `data-plugin-css`、另一个禁止它正确实现，
+  结果是正确代码被判失败、错误代码被判通过。
+- 客户端 `require` 放行集剔除 `devDependencies`。开发期依赖在生产宿主里并不存在，
+  放行它们等于让「产物 require 了只有开发期才有的包」通过门禁，后果是 client factory 加载失败、
+  配置面板静默消失。
+
+### Changed
+
+- 样式注入与回收契约的标记改为宿主真实认的 `data-plugin` + `data-path` 一对属性，
+  并在卸载时调用 `tag.remove()` 自行清理。宿主只回收自己 records 内的节点、不扫描 DOM。
+
 ## [8.1.6] - 2026-12-06
 
 ### Changed
@@ -318,7 +334,7 @@
 
 ### Fixed
 
-- 修复面板样式从未注入 DOM 的问题：`src/client.js` 中定义了 CSS 常量与类名，却没有任何代码把样式塞进页面，面板渲染成浏览器默认样式且不报错；现按官方契约注入 `style[data-plugin-css]` 标签，宿主卸载插件时一并回收。
+- 修复面板样式从未注入 DOM 的问题：`src/client.js` 中定义了 CSS 常量与类名，却没有任何代码把样式塞进页面，面板渲染成浏览器默认样式且不报错。修复时先按 `style[data-plugin-css]` 这个标记注入，事后核对宿主源码才发现该 API 并不存在——宿主（dsh-client-ui-renderer 的 document-styles.ts）认的是 `data-plugin(owner)` + `data-path(path)` 这一对属性，且只回收自己 records 内的节点、不扫描 DOM。现已改为真实标记对，并在卸载时调用 `tag.remove()` 自行清理。
 - 修复三个批量按钮只作用于单侧的问题：「全部关闭」只写模型侧、「恢复默认」只清用户侧，与按钮文案承诺的「两侧」不符；「恢复默认」清的是本来就空的一侧，用户侧残值原样留着且 UI 上无法区分，只能翻配置文件发现；三个按钮统一作用于两侧。顺带修复 `submit()` 字段参数形态不一致导致批量路径静默失效的问题。
 
 ### Changed
