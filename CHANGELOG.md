@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [8.1.7] - 2026-12-12
+
 ### Fixed
 
 - 补齐缺失的客户端样式回收契约门禁：`SkillContractChecker.styleContractIssues` 此前只有测试用例、实现侧从未落地，
