@@ -14,7 +14,7 @@
 
 ## 安装
 
-需要 dsh 本体（`>=0.2.2-rc.1 <0.3.0-0`，安装命令：`npm i -g @deepseek-ai/dsh`），Node 与 pnpm 的版本要求见上方徽章。下面以 `web` profile 为例，换个 profile 名字即可。
+需要 dsh 本体（`>=0.2.2-rc.1 <0.3.0`，安装命令：`npm i -g @deepseek-ai/dsh`），Node 与 pnpm 的版本要求见上方徽章。下面以 `web` profile 为例，换个 profile 名字即可。
 
 ```bash
 # A — npm（推荐，自动装最新）
