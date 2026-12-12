@@ -23,8 +23,11 @@ const root = dirname(fileURLToPath(import.meta.url)) + '/..';
  *
  * 三种形态，按优先级：
  *   1. 闭区间上限 `<=X`：X 就是「支持的最高版本」，原样显示。这是首选写法——
- *      它把「实测到哪一版为止」说得最清楚，而 `<0.3.0-0` 这种只看主次版本。
- *   2. 开区间上限 `<X.Y.Z`：归约成该系列，`<0.3.0-0` -> `0.2.x`。
+ *      它把「实测到哪一版为止」说得最清楚，而开区间上限只看主次版本。
+ *   2. 开区间上限 `<X.Y.Z`：归约成该系列。注意这里**不能减一**：
+ *      `<0.3.0` 在 includePrerelease 判定下放行的是整条 0.3.0 预发布线
+ *      （0.3.0-alpha.1、0.3.0-rc.1 都通过），所以徽章是 `0.3.x`。
+ *      旧写法 `<0.3.0-0` 的语义才是「0.2 系列」，单独识别以保持历史可读性。
  *   3. 无上限：如实写明从哪个版本起，`>=0.2.2-rc.1` -> `0.2.2-rc.1+`。
  */
 export function badgeText(enginesDsh) {
@@ -32,14 +35,17 @@ export function badgeText(enginesDsh) {
   // 1. `<=0.2.3-alpha.4` 这类闭区间：直接就是最能说明问题的那个版本号
   const inclusive = enginesDsh.match(/<=\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
   if (inclusive) return inclusive[1];
-  // 2. 取排他上限：`<0.3.0-0` 这类
-  const upper = enginesDsh.match(/<(\d+)\.(\d+)\./);
+  // 2. 旧写法 `<X.Y.0-0`：语义是「X.(Y-1) 系列」，保留历史可读性
+  const zeroPre = enginesDsh.match(/<\s*(\d+)\.(\d+)\.\d+-0\b/);
+  if (zeroPre) {
+    const major = Number(zeroPre[1]);
+    const minor = Number(zeroPre[2]);
+    return `${major}.${minor > 0 ? minor - 1 : 0}.x`;
+  }
+  // 排他上界 `X.Y.Z` 归约成 `X.Y.x`：它放行的是整条 X.Y 预发布线
+  const upper = enginesDsh.match(/<\s*(\d+)\.(\d+)\./);
   if (upper) {
-    const major = Number(upper[1]);
-    const minor = Number(upper[2]);
-    // `<0.3.0-0` 表示「小于 0.3」，即 0.2 系列
-    const shownMinor = minor > 0 ? minor - 1 : 0;
-    return `${major}.${shownMinor}.x`;
+    return `${Number(upper[1])}.${Number(upper[2])}.x`;
   }
   // 3. 没有上限：如实写明从哪个版本起
   const lower = enginesDsh.match(/>=?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)/);
