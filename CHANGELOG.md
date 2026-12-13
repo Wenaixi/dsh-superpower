@@ -17,7 +17,24 @@
 
 ### Fixed
 
+- **补齐上一轮漏掉的 React 19 客户端运行时适配**：DSH `0.3.0-rc.1` 把浏览器侧运行时
+  从 React 18 升到 React 19（宿主 `@deepseek-ai/dsh-client-ui-react@0.3.0-rc.1` 的
+  `react` 与 `react-dom` 均为 `^19.3.1`，官方指引 `v0.2.3-alpha.2/react-19-client-runtime`
+  明言不再支持 React 18），而本仓 `peerDependencies.react` 仍是 `^18.2.0`。
+  现升到 `^19.3.1`，锁文件中的解析结果随之由 `react@18.3.1` 变为 `react@19.3.1`，
+  避免安装期为满足旧 peer 拉入一份宿主并不提供的 React 18。
+- **新增客户端 React 运行时门禁 `scripts/react-runtime.test.mjs`**：现存 `checkClientArtifact`
+  把 `react` 整个豁免在 require 放行集之外（宿主全局提供），所以 peer 写成任何版本都不会报红。
+  新用例断言 `peerDependencies.react` 落在 `^19.3.1` 线，`react-dom`、dev 版 `react`、
+  `@types/react`/`@types/react-dom` 若存在同样守，并断言 `lib/client.js` 确实 `require('react')`
+  使声明不落空。可失败检验：把 peer 改回 `^18.2.0`，该用例立即报「主版本必须是 19」。
+
 以下三条是本次升级的核对结论，Host 与 Client 两侧代码均无需改动：
+
+- **`JSX.Element` 修法在本仓不适用（实测而非推断）**：`src/client.js` 是手写 CJS factory，
+  全程 `React.createElement`，零 JSX 语法，且 `tsconfig.build.json` 已把它排除在 tsc 之外；
+  全仓 `grep "JSX.Element"` 命中 0。`useRef` 均已传初值，无 `FC` 类型注解。本仓无 `react-dom`
+  直接引用，故不新增该 peer；dev 版 React 与 `@types/react` 亦非构建必需（单测里 React 是沙箱 stub）。
 
 - **`dsh-skill` API 零变化（逐字节实证）**：rc.1 相对 alpha.1 的 `src/index.ts`、`src/error.ts`、
   `lib/index.js`、`lib/types/index.d.ts`、`lib/types/error.d.ts` 与 `README.zh.md` 全部逐字节相同，
