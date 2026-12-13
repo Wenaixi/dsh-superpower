@@ -6,6 +6,29 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **深度适配 DSH `0.3.0-rc.1`**：`engines.dsh` 维持 `>=0.2.2-rc.1 <0.3.0`（上界不变，按宿主
+  `includePrerelease: true` 判定，rc.1 落在区间内），无需放宽。
+- 依赖升到 rc.1 对应的正式版：`@deepseek-ai/cordis` `4.2.0-alpha.4` → `4.2.0`、
+  `@deepseek-ai/schemastery` `3.20.0-alpha.4` → `3.20.0`、
+  `@deepseek-ai/dsh-skill` `0.3.0-alpha.1` → `0.3.0-rc.1`、
+  `@deepseek-ai/cosmokit` `~1.10.0-alpha.4` → `~1.10.0`；peer 侧 cordis 区间同步为 `^4.2.0`。
+
+### Fixed
+
+以下三条是本次升级的核对结论，Host 与 Client 两侧代码均无需改动：
+
+- **`dsh-skill` API 零变化（逐字节实证）**：rc.1 相对 alpha.1 的 `src/index.ts`、`src/error.ts`、
+  `lib/index.js`、`lib/types/index.d.ts`、`lib/types/error.d.ts` 与 `README.zh.md` 全部逐字节相同，
+  仅 `package.json` 的版本号与 peer/deps 区间变化。`registerProvider` / `list` / `get` /
+  `SkillCandidate` / `SkillDefinition` / `SkillProvider` 签名字段均未变。
+- **cordis 与 schemastery 的正式版零破坏**：`4.2.0` 相对 `4.2.0-alpha.4`、`3.20.0` 相对
+  `3.20.0-alpha.4`，全部源码与产物逐字节相同，只有 `package.json` 版本号变化。
+- **官方升级指南唯一破坏面与本插件无关**：`docs/upgrade-guide/v0.3.0-alpha.1/` 只列
+  `@deepseek-ai/dsh-client-ui-rewind` 移除（bundle、`ctx.rewind`、`rewind` Remote、撤回控件），
+  本仓 `rewind` 命中数为 0。
+
 ## [8.1.7] - 2026-12-12
 
 ### Fixed
