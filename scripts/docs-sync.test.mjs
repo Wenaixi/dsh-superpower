@@ -28,8 +28,86 @@ test('engines.dsh 在 package.json / README.zh.md / docs/compatibility.md 三处
   }
 })
 
-test('engines.dsh 必须有上界，不能钉死在当前运行版本', () => {
-  assert.match(pkg.engines.dsh, /<\d/, 'engines.dsh 缺少上界: ' + pkg.engines.dsh)
+test('engines.dsh 用闭区间精确上界，不接受宽松 <0.3.0', () => {
+  const declared = pkg.engines.dsh
+  // 必须有闭区间上限（裸版本号与开区间 `<X` 都不合格）
+  assert.match(declared, /<=/, 'engines.dsh 上界必须是闭区间 <=: ' + declared)
+  // 退回宽松写法会放行未验证的 0.3.0-rc.2，这里直接拦下
+  assert.doesNotMatch(
+    declared,
+    /<\s*0\.3\.0\b(?!-)/,
+    'engines.dsh 退回宽松 <0.3.0 会放行未验证的 0.3.0-rc.2: ' + declared,
+  )
+})
+
+/**
+ * 精确语义的正反向守护。
+ *
+ * 本仓 devDependencies 没有 semver，CI 上也不保证有，所以这里实现一个只够用的比较器：
+ * 按 spec 拆成 主.次.补 + 预发布标识，预发布按 §11.4 的规则比较（数字段按数值、
+ * 字母段按字典序、数字段低于字母段、短的集合排在前）。它只服务这条断言，不冒充通用 semver。
+ */
+function parseVersion(text) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(text.trim())
+  if (!m) throw new Error('无法解析版本: ' + text)
+  return { main: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split('.') : [] }
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a.main[i] !== b.main[i]) return a.main[i] < b.main[i] ? -1 : 1
+  }
+  if (a.pre.length === 0 || b.pre.length === 0) {
+    return a.pre.length === b.pre.length ? 0 : a.pre.length === 0 ? 1 : -1
+  }
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i += 1) {
+    const left = a.pre[i]
+    const right = b.pre[i]
+    if (left === undefined) return -1
+    if (right === undefined) return 1
+    const leftNumeric = /^\d+$/.test(left)
+    const rightNumeric = /^\d+$/.test(right)
+    if (leftNumeric && rightNumeric) {
+      const diff = Number(left) - Number(right)
+      if (diff !== 0) return diff < 0 ? -1 : 1
+    } else if (leftNumeric !== rightNumeric) {
+      return leftNumeric ? -1 : 1
+    } else if (left !== right) {
+      return left < right ? -1 : 1
+    }
+  }
+  return 0
+}
+
+/** 把 `>=A <=B` / `>=A <B` 转成判定函数；本仓声明只用到这两种比较符。 */
+function rangeChecker(range) {
+  const lower = /^>=\s*(\S+)/.exec(range)
+  const upperInclusive = /<=\s*(\S+)/.exec(range)
+  const upperExclusive = /<\s*(\S+)/.exec(range)
+  if (!lower) throw new Error('区间缺少 >= 下限: ' + range)
+  const lowerBound = parseVersion(lower[1])
+  const bound = upperInclusive ? { v: parseVersion(upperInclusive[1]), inclusive: true }
+    : upperExclusive ? { v: parseVersion(upperExclusive[1]), inclusive: false }
+    : null
+  return (candidate) => {
+    const v = parseVersion(candidate)
+    if (compareVersions(v, lowerBound) < 0) return false
+    if (!bound) return true
+    const cmp = compareVersions(v, bound.v)
+    return bound.inclusive ? cmp <= 0 : cmp < 0
+  }
+}
+
+test('engines.dsh 精确语义：正向必收，反向必拒', () => {
+  const accept = rangeChecker(pkg.engines.dsh)
+  // 正向：已实测支持到 rc.1
+  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1']) {
+    assert.ok(accept(v), 'engines.dsh 应当接受 ' + v + '（声明: ' + pkg.engines.dsh + '）')
+  }
+  // 反向：未验证过的版本，其中 rc.2 正是宽松写法会误放行的那个
+  for (const v of ['0.3.0-rc.2', '0.3.0', '0.4.0-alpha.1']) {
+    assert.ok(!accept(v), 'engines.dsh 不应接受 ' + v + '（声明: ' + pkg.engines.dsh + '）')
+  }
 })
 
 test('verify 链路必须真的执行同名优先级实测脚本', () => {

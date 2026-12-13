@@ -4,13 +4,17 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [8.1.8] - 2026-12-13
 
 ### Changed
 
-- **深度适配 DSH `0.3.0-rc.1`**：`engines.dsh` 维持 `>=0.2.2-rc.1 <0.3.0`（上界不变，按宿主
-  `includePrerelease: true` 判定，rc.1 落在区间内），无需放宽。
-- 依赖升到 rc.1 对应的正式版：`@deepseek-ai/cordis` `4.2.0-alpha.4` → `4.2.0`、
+- **`engines.dsh` 上界由宽松 `<0.3.0` 收紧为精确 `<=0.3.0-rc.1`**：新区间
+  `>=0.2.2-rc.1 <=0.3.0-rc.1`。旧写法在宿主 `includePrerelease: true` 判定下会放行
+  整条 0.3.0 预发布线，包括尚未验证的 `0.3.0-rc.2`；收紧后只支持到实测过的 rc.1。
+  用宿主自身的 `evaluatePluginCompatibility` 实测：`0.2.2-rc.1`、`0.3.0-alpha.1`、`0.3.0-rc.1`
+  判定接受，`0.3.0-rc.2`、`0.3.0`、`0.4.0-alpha.1` 判定拒绝。
+  同步更新 `README.zh.md`、`docs/compatibility.md`、`CLAUDE.md` 三处副本与徽章。
+- **对齐 DSH `0.3.0-rc.1`**：`@deepseek-ai/cordis` `4.2.0-alpha.4` → `4.2.0`、
   `@deepseek-ai/schemastery` `3.20.0-alpha.4` → `3.20.0`、
   `@deepseek-ai/dsh-skill` `0.3.0-alpha.1` → `0.3.0-rc.1`、
   `@deepseek-ai/cosmokit` `~1.10.0-alpha.4` → `~1.10.0`；peer 侧 cordis 区间同步为 `^4.2.0`。
@@ -23,11 +27,16 @@
   明言不再支持 React 18），而本仓 `peerDependencies.react` 仍是 `^18.2.0`。
   现升到 `^19.3.1`，锁文件中的解析结果随之由 `react@18.3.1` 变为 `react@19.3.1`，
   避免安装期为满足旧 peer 拉入一份宿主并不提供的 React 18。
-- **新增客户端 React 运行时门禁 `scripts/react-runtime.test.mjs`**：现存 `checkClientArtifact`
+- **新增 React 运行时门禁 `scripts/react-runtime.test.mjs`**：现存 `checkClientArtifact`
   把 `react` 整个豁免在 require 放行集之外（宿主全局提供），所以 peer 写成任何版本都不会报红。
   新用例断言 `peerDependencies.react` 落在 `^19.3.1` 线，`react-dom`、dev 版 `react`、
   `@types/react`/`@types/react-dom` 若存在同样守，并断言 `lib/client.js` 确实 `require('react')`
   使声明不落空。可失败检验：把 peer 改回 `^18.2.0`，该用例立即报「主版本必须是 19」。
+- **`scripts/docs-sync.test.mjs` 的上界断言改为守护精确语义**：原断言只检查「有 `<` 上界」，
+  在没有 semver 依赖的前提下无法区分宽松与精确写法。现新增一支只够用的版本比较器，
+  正向断言接受 `0.2.2-rc.1`、`0.3.0-alpha.1`、`0.3.0-rc.1`，反向断言拒绝
+  `0.3.0-rc.2`、`0.3.0`、`0.4.0-alpha.1`，并直接拦下 `<0.3.0` 这类宽松写法。
+  可失败检验：把 `engines.dsh` 改回 `>=0.2.2-rc.1 <0.3.0`，两条用例立即变红。
 
 以下三条是本次升级的核对结论，Host 与 Client 两侧代码均无需改动：
 

@@ -9,8 +9,9 @@
 //   node scripts/update-badges.mjs           # 改写 README
 //   node scripts/update-badges.mjs --check   # 只检查，不一致时退出码 1
 //
-// 提取规则：把 `>=A <B` 的上限 B 归约成主次版本 `X.Y.x`。
-// 例如 `<0.3.0-0` -> `0.2.x`（表示「0.2 系列」）。
+// 提取规则：把 `>=A <=B` 的闭区间上限 B 原样显示为徽章文本；`>=A <B` 的开区间
+// 上限归约成主次版本 `X.Y.x`。例如 `<=0.3.0-rc.1` -> `0.3.0-rc.1`（精确到具体版本），
+// `<0.3.0-0` -> `0.2.x`（表示「0.2 系列」）。
 // 没有上限时如实显示 `>=A`，而不是假装有上限。
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -24,6 +25,7 @@ const root = dirname(fileURLToPath(import.meta.url)) + '/..';
  * 三种形态，按优先级：
  *   1. 闭区间上限 `<=X`：X 就是「支持的最高版本」，原样显示。这是首选写法——
  *      它把「实测到哪一版为止」说得最清楚，而开区间上限只看主次版本。
+ *      本仓当前用的就是这种形态：`<=0.3.0-rc.1` -> `0.3.0-rc.1`。
  *   2. 开区间上限 `<X.Y.Z`：归约成该系列。注意这里**不能减一**：
  *      `<0.3.0` 在 includePrerelease 判定下放行的是整条 0.3.0 预发布线
  *      （0.3.0-alpha.1、0.3.0-rc.1 都通过），所以徽章是 `0.3.x`。
