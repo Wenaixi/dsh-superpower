@@ -28,15 +28,23 @@ test('engines.dsh 在 package.json / README.zh.md / docs/compatibility.md 三处
   }
 })
 
-test('engines.dsh 用闭区间精确上界，不接受宽松 <0.3.0', () => {
+test('engines.dsh 用 0.3.x 区间闭区间上界与 -0 下界，不接受宽松 <0.3.0 与 0.3.0 以下版本', () => {
   const declared = pkg.engines.dsh
   // 必须有闭区间上限（裸版本号与开区间 `<X` 都不合格）
-  assert.match(declared, /<=/, 'engines.dsh 上界必须是闭区间 <=: ' + declared)
-  // 退回宽松写法会放行未声明的 0.3.0-rc.4，这里直接拦下
+  assert.match(declared, /<=0\.3\.99/, 'engines.dsh 上界必须是 <=0.3.99: ' + declared)
+  // 下界必须是 >=0.3.0-0：字面 >=0.3.0 在宿主 includePrerelease 判定下会拒掉当前发布的 rc 线，
+  // -0 表示放行 0.3.0 整条预发布线（alpha/rc/正式版）但仍拒绝一切 0.3.0 以下版本
+  assert.match(declared, />=\s*0\.3\.0-0\b/, 'engines.dsh 下界必须是 >=0.3.0-0: ' + declared)
+  // 退回宽松无下界写法会放行 0.3.0 以下版本，这里直接拦下
   assert.doesNotMatch(
     declared,
-    /<\s*0\.3\.0\b(?!-)/,
-    'engines.dsh 退回宽松 <0.3.0 会放行未声明的 0.3.0-rc.4: ' + declared,
+    /<\s*0\.4\.0\b(?!-)/,
+    'engines.dsh 退回 <0.4.0 会放行 0.4.0 线: ' + declared,
+  )
+  assert.doesNotMatch(
+    declared,
+    /0\.2\.2-rc|0\.2\.3-alpha/,
+    'engines.dsh 不得再声明 0.3.0 以下版本: ' + declared,
   )
 })
 
@@ -100,12 +108,12 @@ function rangeChecker(range) {
 
 test('engines.dsh 精确语义：正向必收，反向必拒', () => {
   const accept = rangeChecker(pkg.engines.dsh)
-  // 正向：已实测支持到 rc.3（含当前最高已发布的 rc.2，rc.3 预埋放行）
-  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']) {
+  // 正向：0.3.0 整条预发布线（alpha/rc）与正式版到 0.3.99
+  for (const v of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0', '0.3.99']) {
     assert.ok(accept(v), 'engines.dsh 应当接受 ' + v + '（声明: ' + pkg.engines.dsh + '）')
   }
-  // 反向：未声明支持的版本，其中 rc.4 正是宽松写法会误放行的那个
-  for (const v of ['0.3.0-rc.4', '0.3.0', '0.4.0-alpha.1']) {
+  // 反向：0.3.0 以下全部拒绝（-0 下界的意义），以及超过 0.3.99 的版本
+  for (const v of ['0.2.3-alpha.4', '0.2.2-rc.5', '0.2.2-rc.1', '0.3.100', '0.4.0']) {
     assert.ok(!accept(v), 'engines.dsh 不应接受 ' + v + '（声明: ' + pkg.engines.dsh + '）')
   }
 })

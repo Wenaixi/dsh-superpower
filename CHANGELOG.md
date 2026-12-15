@@ -4,6 +4,46 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [8.1.9] - 2026-12-15
+
+### Changed
+
+- **`engines.dsh` 统一为 `>=0.3.0-0 <=0.3.99`，弃用 0.3.0 以下版本支持**：下界由
+  `>=0.2.2-rc.1` 抬到 `>=0.3.0-0`，上界由精确钉点 `<=0.3.0-rc.3` 放宽为整条 0.3 线
+  `<=0.3.99`。下界带 `-0` 是关键：官方当前最新发布为 `0.3.0-rc.2`，字面 `>=0.3.0`
+  在宿主 `includePrerelease: true` 判定下会误拒 rc 线（已实测），而 `>=0.3.0-0` 表示
+  放行 0.3.0 整条预发布线（alpha/rc/正式版）但仍拒绝一切 0.3.0 以下版本。
+  用只读比较器在 `scripts/docs-sync.test.mjs` 中坚守该矩阵：接受
+  `0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0`、`0.3.99`，拒绝
+  `0.2.3-alpha.4`、`0.2.2-rc.5`、`0.3.100`、`0.4.0`。
+- **peer 下限同步抬高**：`@deepseek-ai/dsh-skill` 由 `>=0.2.2-rc.1` 抬到 `>=0.3.0-0`
+  （保持开放上界，上界门禁由 `engines.dsh` 承担）；`@deepseek-ai/schemastery`
+  由 `^3.19.0` 抬到 `^3.20.0`（对齐宿主正式版基线）。`cordis` peer `^4.2.0`、
+  `react` peer `^19.3.1` 本轮不动，与 0.3.0 系列基线一致。
+- **文档与徽章同源同步**：`README.zh.md`、`docs/compatibility.md` 两处声明副本改新区间；
+  徽章由 `scripts/update-badges.mjs` 从新声明推导为 `0.3.99`，映射逻辑无需改动
+  （闭区间 `<=X` 分支优先级最高）；`scripts/update-badges.mjs` 注释示例同步为新区间形态。
+- **门禁测试同步新语义**：`scripts/docs-sync.test.mjs` 的区间断言改为守 `<=0.3.99` 上界与
+  `>=0.3.0-0` 下界，并拦下退回 0.2.x 下界的写法；语义矩阵改按上述接受/拒绝清单断言。
+
+### Removed
+
+- **清理 0.3.0 以下兼容残留（全仓逐字扫描后确认）**：`ctx.root` 字符串回退、裸 `JSX.Element`、
+  `useRef` 无初值、`agents.register`、`rewind`、React 18/`18.2`、`"4.1.0"` 在 `src/`、`lib/`、
+  `scripts/` 代码面命中均为 0（`useRef` 两处均已传初值，`src/client.js` 为手写 CJS 全程
+  `React.createElement`、零 JSX）；`legacy`/`shim`/`fallback` 命中的均为既有领域契约
+  （旧版开关表 `modelDisabled`/`userDisabled` 的拒绝校验、frontmatter 旧键名拒绝），与宿主版本无关，不动。
+  `CHANGELOG.md` 历史段落不算残留，按惯例保留。
+
+### Notes
+
+- **开发依赖未刷版**：`devDependencies` 中 `@deepseek-ai/dsh-skill` 仍为 `0.3.0-rc.1`。
+  本仓使用 pnpm 布局（`pnpm-lock.yaml`），但本机无 pnpm/corepack，按纪律未用 npm 强行刷版，
+  锁文件保持 rc.1 真值；待装上 pnpm 后单独刷到 `0.3.0-rc.2` 并更新锁文件。
+  本轮代码面零改动（仅声明、文档、测试与徽章），rc.1/rc.2 的 `dsh-skill` API 无差异（见 8.1.8 核对结论）。
+- 双包名分发不变：`@wenaixi/dsh-superpower` 与变体包 `dsh-superpower` 同源同版本，
+  发版时由 `release.yml` 按既有流程双发。
+
 ## [8.1.8] - 2026-12-13
 
 ### Changed
