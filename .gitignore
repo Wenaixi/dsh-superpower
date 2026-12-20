@@ -35,6 +35,9 @@ yarn-error.log*
 .private-journal/
 .local/
 
+# oh-my-claudecode 本地会话状态（含本机路径、用户名、会话 id 与用量，勿入库）
+.omc/
+
 # 测试与覆盖率
 coverage/
 .nyc_output/
