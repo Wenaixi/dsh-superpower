@@ -14,7 +14,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rmdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rmdir, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,8 +74,9 @@ test('sdd-workspace: 符号链接工作区被拒绝', async (t) => {
       stat(join(outside, 'plan-path')),
       '仓外目录绝不能出现 plan-path',
     )
-    // 只删链接本身，不动仓外目录内容（junction 用 rmdir 摘除）。
-    await rmdir(linked)
+    // 只删链接本身，不动仓外目录内容：POSIX 用 unlink，Windows junction 用 rmdir。
+    if (process.platform === 'win32') await rmdir(linked)
+    else await unlink(linked)
   } finally {
     await rm(repo, { recursive: true, force: true })
     await rm(outside, { recursive: true, force: true })
