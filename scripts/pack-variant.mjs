@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { packDestination } from './lib/pack-destination.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const targetName = process.argv[2]
@@ -77,7 +78,10 @@ if (nextPatch === patch) {
 }
 writeFileSync(patchPath, nextPatch)
 
-// 3) 在临时目录重新构建客户端产物，使 id 等于目标包名
+// 3) 在临时目录完整重建产物：先 tsc 编译 Host 侧 lib/，再生成客户端产物。
+// files 白名单含 lib/，若只重建客户端，开发者改完 src 直接打包就会把工作树里
+// 陈旧的 Host 代码带进变体包（CI/Release 因为先 build 才不受影响）。
+execFileSync('node', [join(staged, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.build.json'], { cwd: staged, stdio: 'inherit' })
 execFileSync(process.execPath, [join(staged, 'scripts', 'build-client.mjs')], { cwd: staged, stdio: 'inherit' })
 
 // 4) 自检：功能性位置必须等于目标包名。
@@ -106,10 +110,15 @@ if (readFileSync(patchPath, 'utf8').includes(sourceName)) {
 }
 
 // 5) 打包到临时目录，打印绝对路径供 CI 取用。
-// Windows 下 npm 是 npm.cmd，execFileSync 直接调会 ENOENT，因此走 shell 解析。
+// Windows 下 npm 是 npm.cmd，execFileSync 直接调会 EINVAL，因此只能走 shell；
+// 但 shell 模式下 Node 只用空格拼接参数、不做任何转义，而 outDir 位于 os.tmpdir()，
+// 用户名带空格时 --pack-destination 会被 cmd 拆成两段。故 Windows 上把目标目录
+// 整体加引号作为单个参数传入，非 Windows 则不经 shell、原样传数组。
 const outDir = join(staged, '..', `dsh-variant-out-${version}`)
 mkdirSync(outDir, { recursive: true })
-const packed = execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', outDir], { cwd: staged, encoding: 'utf8', shell: true }).trim().split('\n').pop()
+const isWindows = process.platform === 'win32'
+const destination = packDestination(outDir)
+const packed = execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', destination], { cwd: staged, encoding: 'utf8', shell: isWindows }).trim().split('\n').pop()
 const tarball = join(outDir, packed)
 if (!existsSync(tarball)) {
   console.error('[pack-variant] FAIL: tarball 未生成')

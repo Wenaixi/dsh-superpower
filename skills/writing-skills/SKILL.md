@@ -17,7 +17,7 @@ You write test cases (pressure scenarios with subagents), watch them fail (basel
 
 **Core principle:** If you didn't watch an agent fail without the skill, you don't know if the skill teaches the right thing.
 
-**REQUIRED BACKGROUND:** You MUST understand superpowers:test-driven-development before using this skill. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
+**REQUIRED BACKGROUND:** You MUST understand test-driven-development before using this skill. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
 
 **Official guidance:** For the DSH platform skill standards and tool conventions, see [dsh-tools.md](../using-superpowers/references/dsh-tools.md). This document provides additional patterns and guidelines that complement the TDD-focused approach in this skill.
 
@@ -282,8 +282,8 @@ wc -w skills/path/SKILL.md
 **When writing documentation that references other skills:**
 
 Use skill name only, with explicit requirement markers:
-- [OK] Good: `**REQUIRED SUB-SKILL:** Use superpowers:test-driven-development`
-- [OK] Good: `**REQUIRED BACKGROUND:** You MUST understand superpowers:systematic-debugging`
+- [OK] Good: `**REQUIRED SUB-SKILL:** Use test-driven-development`
+- [OK] Good: `**REQUIRED BACKGROUND:** You MUST understand systematic-debugging`
 - [FAIL] Bad: `See skills/testing/test-driven-development` (unclear if required)
 - [FAIL] Bad: `@skills/testing/test-driven-development/SKILL.md` (force-loads, burns context)
 
@@ -394,7 +394,7 @@ Edit skill without testing? Same violation.
 - Don't "adapt" while running tests
 - Delete means delete
 
-**REQUIRED BACKGROUND:** The superpowers:test-driven-development skill explains why this matters. Same principles apply to documentation.
+**REQUIRED BACKGROUND:** The test-driven-development skill explains why this matters. Same principles apply to documentation.
 
 ## Testing All Skill Types
 
@@ -483,7 +483,7 @@ Skills that enforce discipline (like TDD) need to resist rationalization. Agents
 
 **Scope:** this toolkit is for discipline failures — an agent that knows the rule and skips it under pressure. For wrong-shaped output or omitted elements, prohibition-based bulletproofing backfires; use the forms in Match the Form to the Failure instead.
 
-**Psychology note:** Understanding WHY persuasion techniques work helps you apply them systematically. See persuasion-principles.md for research foundation (Cialdini, 2021; Meincke et al., 2025) on authority, commitment, scarcity, social proof, and unity principles.
+**Psychology note:** Understanding WHY persuasion techniques work helps you apply them systematically. See `persuasion-principles.md` for research foundation (Cialdini, 2021; Meincke et al., 2025) on authority, commitment, scarcity, social proof, and unity principles.
 
 ### Close Every Loophole Explicitly
 

@@ -202,8 +202,8 @@ export class SyncEngine {
           const a = ub[i].body.split('\n')
           const b = lb[i].body.split('\n')
           if (a.length !== b.length) {
-            diagnostics.push(`NOTE [块行数] ${rel} #${i + 1} (${ub[i].lang || '?'}): ${a.length} -> ${b.length}（中文换行差异，需人工复核）`)
-            notes.push(`${rel} #${i + 1}`)
+            diagnostics.push(`FAIL [块行数] ${rel} #${i + 1} (${ub[i].lang || '?'}): ${a.length} -> ${b.length}（未豁免的行数差异）`)
+            fails++
             continue
           }
           for (let j = 0; j < a.length; j++) {
@@ -212,10 +212,10 @@ export class SyncEngine {
             const [bb, bc] = splitComment(b[j])
             if (ab === bb && ac !== bc) continue
             if (hasCJK(b[j]) && !/^[\s|`\-#\d]/.test(b[j].trim()) && (ub[i].lang === 'dot' || ub[i].lang === '')) continue
-            diagnostics.push(`NOTE [块内容] ${rel} #${i + 1} (${ub[i].lang || '?'}) L${j + 1}`)
+            diagnostics.push(`FAIL [块内容] ${rel} #${i + 1} (${ub[i].lang || '?'}) L${j + 1}`)
             diagnostics.push(`    上游: ${a[j].slice(0, 160)}`)
             diagnostics.push(`    本地: ${b[j].slice(0, 160)}`)
-            notes.push(`${rel} #${i + 1}`)
+            fails++
           }
         }
       }
@@ -269,16 +269,17 @@ export class SyncEngine {
       let lRaw = ''
       try {
         lRaw = norm(await readFile(join(this.localDir, rel), 'utf8'))
-      } catch {
+      } catch (err) {
+        issues.push(`${rel} [缺失] 本地文件不存在或不可读: ${err?.code ?? 'read error'}`)
         continue
       }
       const uCode = codeOnly(norm(await readFile(join(this.upstreamDir, rel), 'utf8')))
-      const lAll = lRaw.replace(/\r\n/g, '\n')
+      const lCode = codeOnly(lRaw)
       scanned++
 
       for (const [label, re] of SyncEngine.TOKEN_PATTERNS) {
         const found = new Set([...uCode.matchAll(re)].map((m) => m[0]))
-        const missing = [...found].filter((t) => !lAll.includes(t))
+        const missing = [...found].filter((t) => !lCode.includes(t))
         if (missing.length) {
           issues.push(`${rel} [${label}] 本地缺失: ${missing.join(' | ')}`)
         }
@@ -304,6 +305,7 @@ export class SyncEngine {
     const resolvedTargets = targets && targets.length > 0 ? targets : await syncSkillsList(this.upstreamDir)
     const diagnostics = []
     const files = []
+    let differences = 0
 
     for (const rel of resolvedTargets) {
       const upRaw = norm(await readFile(join(this.upstreamDir, rel), 'utf8'))
@@ -313,7 +315,10 @@ export class SyncEngine {
       const blocks = []
 
       diagnostics.push(`\n========== ${rel} ==========`)
-      if (upB.length !== lB.length) diagnostics.push(`  块数不同: 上游 ${upB.length} / 本地 ${lB.length}`)
+      if (upB.length !== lB.length) {
+        diagnostics.push(`  块数不同: 上游 ${upB.length} / 本地 ${lB.length}`)
+        differences += 1
+      }
 
       const n = Math.max(upB.length, lB.length)
       for (let i = 0; i < n; i++) {
@@ -328,6 +333,7 @@ export class SyncEngine {
           upstreamLang: upB[i]?.lang ?? '?',
           localLang: lB[i]?.lang ?? '?',
         })
+        differences += 1
         diagnostics.push(`\n--- 代码块 #${i + 1} (lang ${upB[i]?.lang ?? '?'} -> ${lB[i]?.lang ?? '?'}) ---`)
         const uLines = upstream.split('\n')
         const lLines = local.split('\n')
@@ -341,6 +347,6 @@ export class SyncEngine {
       files.push({ path: rel, upstreamBlocks: upB.length, localBlocks: lB.length, blocks })
     }
 
-    return { ok: true, files, diagnostics }
+    return { ok: differences === 0, files, diagnostics }
   }
 }

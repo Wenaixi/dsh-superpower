@@ -4,11 +4,16 @@
  * 在真实的 SkillRegistry 上验证四件事：
  * 1. 默认配置下 15 个技能全部可见；
  * 2. 禁言表把对应技能的 modelInvocable 与 userInvocable 同时翻为 false，且只影响它自己；
- * 3. v7.3.0 遗留的两张分侧禁言表在 disabled 为空时并集生效；
- * 4. 运行中改开关后，派发 loader/volatile-update 能让注册表丢弃缓存并在下一轮读到新目录。
+ * 3. v7.3.0 遗留的分侧禁言表被彻底忽略；disabled 是唯一事实源；
+ * 4. 运行中改开关后，loader/volatile-update 处理能让注册表丢弃缓存并在下一轮读到新目录。
  *
  * 用真实 Cordis 上下文与真实 SkillRegistry（复用 harness-common 的 freshRegistry），
  * 不自造桩：注册表的缓存行为正是第 4 段要钉住的东西，桩替身测不到。
+ *
+ * 覆盖边界：场景 1-8 是 handler/缓存级回归（场景 5/8 手动 emit 事件、settings 用内存桩），
+ * 不宣称全链端到端；真实 app-boot/config-reload 与 settings 派发尚未在自动链覆盖，
+ * 由隔离 Web 实例人工验收。场景 9 走官方 cordis-plugin-loader 的 create/update/await，
+ * 验证真实 Loader 的 volatile 派发能让 SkillRegistry 快照刷新。
  */
 
 import { resolveConfig } from '@deepseek-ai/cordis'
@@ -31,10 +36,18 @@ console.log('[check-switches] 开始技能开关端到端实测...')
  * 避免为了拿引用而改动被测代码。
  *
  * @param {object} raw - 原始配置；只传需要的字段，其余取 schema 默认
+ * @param {'zh' | 'en'} [hostLocale] - 可选：装一个返回该界面语言偏好的 settings 桩；
+ *   省略时上下文没有 settings 服务，与宿主未下发语言偏好等价
  * @returns {Promise<{ ctx: object, resolved: object }>}
  */
-async function loadPlugin(raw) {
+async function loadPlugin(raw, hostLocale) {
   const ctx = await freshRegistry()
+  if (hostLocale) {
+    ctx.provide('settings')
+    ctx.settings = {
+      describe: () => [{ ns: 'locale', value: { preference: hostLocale } }],
+    }
+  }
   const config = resolveConfig(
     { name: superpowers.name, inject: superpowers.inject, Config: superpowers.Config, apply: superpowers.apply },
     { providerName: 'superpowers', ...raw },
@@ -193,22 +206,38 @@ async function loadPlugin(raw) {
 
 // ---------------------------------------------------------------------------
 // 场景 6：语言偏好（language）驱动模型侧描述，不触碰开关 invocation。
-//    mock 无 settings 服务（ctx.get('settings') 为 undefined），宿主语言回退 zh，
-//    故默认描述为中文前缀；language=en 时描述切英文；正文恒英文。
+//   没有 settings 服务（ctx.get('settings') 为 undefined）时对齐宿主
+//   FALLBACK_LOCALE(en)：默认描述为英文前缀；language=en 显式锁定英文；
+//   宿主 preference=zh 时跟随为中文；正文恒英文。
 // ---------------------------------------------------------------------------
 {
-  const { ctx: zhCtx } = await loadPlugin({})
-  const zhSkill = await zhCtx.skills.get('brainstorming')
+  const { ctx: defaultCtx } = await loadPlugin({})
+  const defaultSkill = await defaultCtx.skills.get('brainstorming')
   check(
     state,
-    '[语言偏好] 默认：描述为中文前缀',
-    typeof zhSkill?.description === 'string' && zhSkill.description.startsWith('Superpower Skill：'),
+    '[语言偏好] 默认：描述为英文前缀（宿主缺省语言 FALLBACK_LOCALE=en）',
+    typeof defaultSkill?.description === 'string' && defaultSkill.description.startsWith('Superpower Skill: '),
     true,
   )
   check(
     state,
     '[语言偏好] 默认：正文恒为英文（SKILL.md 正文）',
-    !/[\u4e00-\u9fff]/.test(zhSkill?.content ?? ''),
+    !/[\u4e00-\u9fff]/.test(defaultSkill?.content ?? ''),
+    true,
+  )
+
+  const { ctx: zhHostCtx } = await loadPlugin({}, 'zh')
+  const zhHostSkill = await zhHostCtx.skills.get('brainstorming')
+  check(
+    state,
+    '[语言偏好] 宿主 preference=zh：描述跟随为中文前缀',
+    typeof zhHostSkill?.description === 'string' && zhHostSkill.description.startsWith('Superpower Skill：'),
+    true,
+  )
+  check(
+    state,
+    '[语言偏好] 宿主 preference=zh：正文仍为英文',
+    !/[一-鿿]/.test(zhHostSkill?.content ?? ''),
     true,
   )
 
@@ -261,9 +290,9 @@ async function loadPlugin(raw) {
   let currentLocale = 'en'
   ctx.provide('settings')
   ctx.settings = {
-    describe: () => ({
-      namespaces: [{ ns: 'locale', value: { preference: currentLocale } }],
-    }),
+    // 与真实 SettingsForms.describe() 一致：返回 SettingsDescriptor[] 数组，
+    // 而不是旧形状 { namespaces: [...] }。旧桩只覆盖 hostLanguageFrom 的兜底分支。
+    describe: () => [{ ns: 'locale', value: { preference: currentLocale } }],
   }
   const config = resolveConfig(
     { name: superpowers.name, inject: superpowers.inject, Config: superpowers.Config, apply: superpowers.apply },
@@ -292,6 +321,74 @@ async function loadPlugin(raw) {
     typeof skillZh?.description === 'string' && skillZh.description.startsWith('Superpower Skill：'),
     true,
   )
+}
+
+// ---------------------------------------------------------------------------
+// 场景 9：真实 Loader volatile 派发（官方 @deepseek-ai/cordis-plugin-loader 1.2.1）
+//   真实 app-boot/config-reload 与 settings 派发仍未在自动链覆盖，留隔离 Web 实例验收。
+// ---------------------------------------------------------------------------
+{
+  let loaderFailure = null
+  try {
+    const { Context } = await import('@deepseek-ai/cordis')
+    const { SkillRegistry } = await import('@deepseek-ai/dsh-skill')
+    const { default: Loader } = await import('@deepseek-ai/cordis-plugin-loader')
+    const ctx = new Context()
+    await ctx.plugin(SkillRegistry)
+    await ctx.plugin(Loader, { baseUrl: import.meta.url })
+    const id = await ctx.loader.create({
+      name: '../lib/superpowers.js',
+      config: { providerName: 'loader-switch-probe' },
+    })
+    await ctx.loader.await()
+    try {
+      const before = await ctx.skills.snapshot()
+      const beforeSkills = before.skills ?? before
+      const beforeWriting = beforeSkills.find((skill) => skill.name === 'writing-plans')
+      check(state, '[真实 Loader 派发] 初始 15 个技能可见', beforeSkills.length, EXPECTED_SKILL_COUNT)
+      check(
+        state,
+        '[真实 Loader 派发] writing-plans 初始两侧可用',
+        !!beforeWriting && beforeWriting.invocation.modelInvocable === true && beforeWriting.invocation.userInvocable === true,
+        true,
+      )
+      await ctx.loader.update(id, {
+        config: { providerName: 'loader-switch-probe', disabled: { 'writing-plans': true } },
+      })
+      await ctx.loader.await()
+      const after = await ctx.skills.snapshot()
+      const afterSkills = after.skills ?? after
+      const afterWriting = afterSkills.find((skill) => skill.name === 'writing-plans')
+      check(state, '[真实 Loader 派发] update 后总数仍 15', afterSkills.length, EXPECTED_SKILL_COUNT)
+      check(
+        state,
+        '[真实 Loader 派发] writing-plans 两侧同时关闭',
+        !!afterWriting && afterWriting.invocation.modelInvocable === false && afterWriting.invocation.userInvocable === false,
+        true,
+      )
+      const others = afterSkills.filter((skill) => skill.name !== 'writing-plans')
+      check(
+        state,
+        '[真实 Loader 派发] 其余 14 个不受影响',
+        others.every((skill) => skill.invocation.modelInvocable === true && skill.invocation.userInvocable === true),
+        true,
+      )
+    } finally {
+      try { await ctx.loader.remove(id) } catch {}
+      try { await ctx.loader.await() } catch {}
+    }
+  } catch (err) {
+    loaderFailure = err
+  }
+  check(
+    state,
+    '[真实 Loader 派发] 官方 cordis-plugin-loader 可加载并完成 create/update',
+    loaderFailure === null,
+    true,
+  )
+  if (loaderFailure !== null) {
+    console.error('[check-switches] 真实 Loader 场景失败: ' + (loaderFailure?.message ?? String(loaderFailure)))
+  }
 }
 
 exitByFailed('技能开关端到端实测', state)

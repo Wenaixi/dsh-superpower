@@ -31,10 +31,27 @@ Create a todo per step. Steps 5–7 run only on their stated condition.
 2. **Locate.** Resolve each session to verified absolute filesystem paths using
    `references/session-discovery.md`. Confirm a past session by quoting its
    first prompt and timestamp, and list every candidate you rejected with the
-   reason, or "none". Enumerate subagent transcripts. Create
-   `~/.superpowers/diagnosing-superpowers/<session-id>/`, tell your
-   partner the path, and fill `templates/case.md` there, following its
-   provenance rules for environment and skill observations.
+   reason, or "none". Enumerate subagent transcripts. Keep the workspace in
+   this plugin's own workspace
+   (`~/.superpowers/diagnosing-superpowers/<session-id>/`, independent of
+   `DSH_HOME`; it does not move when `DSH_HOME` changes), not a shared temp
+   directory, tell your partner the path, and fill
+   `templates/case.md` there, following its provenance rules for environment
+   and skill observations. Make the workspace private before writing anything
+   into it: nothing here is scrubbed until a bundle is exported.
+   - POSIX: create it with `umask 077 && mkdir -p <workspace>` so the
+     directory is mode 0700, and write `case.md`, `report.md` and every other
+     workspace file with mode 0600 (`chmod 600` after writing where the umask
+     does not carry).
+   - Windows: `chmod` does not change ACLs, so 0700/0600 prove nothing there.
+     After creating the directory, in PowerShell (pwsh) run
+     `icacls $dir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"` (the
+     braces are required: `$env:USERNAME:(OI)(CI)F` parses as an empty
+     variable followed by the literal ACE), then recheck with `icacls $dir`:
+     no inherited `(I)` entries may remain. In Git Bash or another POSIX
+     shell on Windows the Windows environment variable is inherited, so the
+     same line works with `$USERNAME`:
+     `icacls "$dir" /inheritance:r /grant:r "$USERNAME:(OI)(CI)F"`.
 3. **Triage.** Read the region around the reported problem yourself. Then
    dispatch one analyst subagent per dimension in parallel, each given the
    case file path, `prompts/analyst-common.md`, and one dimension file from
@@ -44,16 +61,26 @@ Create a todo per step. Steps 5–7 run only on their stated condition.
    Split a dimension by turn range when the transcript is long. Discard
    any returned finding without `path:line`.
 4. **Report.** Fill every section of `templates/report.md` in order, write
-   it to the workspace, show it, and give the path. Check what cited content
-   actually proves and preserve the supporting case; a symlink alias is not a
-   redundant copy.
+   it to the workspace, show it, and give the path. Also give the workspace
+   path and how to remove it once it is no longer needed. POSIX shell:
+   `rm -rf ~/.superpowers/diagnosing-superpowers/<session-id>`; PowerShell:
+   `Remove-Item -Recurse -Force "$HOME\.superpowers\diagnosing-superpowers\<session-id>"`
+   (under your home directory, not under `DSH_HOME`). Check what
+   cited content actually proves and preserve the supporting case; a symlink
+   alias is not a redundant copy.
 5. **GitHub issues** — when report §7 says possible or likely, or your
    partner asks. Search open and closed issues for the symptoms per
    `references/github-issues.md`. Show matches and suggest adding the
-   report to the closest. If none match, fill `templates/issue.md`, write
-   it to the workspace, show the exact text, and create the issue only
-   after approval. `gh` cannot attach files; if a bundle exists, give
-   your partner its path to attach in the browser.
+   report to the closest. If none match, fill `templates/issue.md` and
+   scrub it before anyone sees it: apply
+   `references/redaction-policy.md` to every line, using the same criteria
+   `prompts/scrub.md` gives a scrubber (dispatch a scrub subagent for a
+   long text or a case that may hold secrets), and walk the quotes and the
+   environment table field by field. Write the scrubbed text to the
+   workspace, show it, and treat "scrubbed" as an explicit checklist item
+   that must be ticked before approval: create the issue only after your
+   partner approves that exact text. `gh` cannot attach files; if a bundle
+   exists, give your partner its path to attach in the browser.
 6. **Export** — only when your partner asks for a bundle; never build one
    unprompted. If the intake goal was a bug report, say once that a
    scrubbed bundle is available on request, then wait. Ask the redaction
@@ -66,6 +93,8 @@ Create a todo per step. Steps 5–7 run only on their stated condition.
    Archive (`zip -r` or `tar -czf`) only after approval. With the archive
    path, state what it contains, point at the scrub log for replacements, and
    say scrubbing can miss things: they must review every file before sharing.
+   After the archive is approved, ask whether to delete the workspace; never
+   delete it unasked.
 7. **Similar sessions** — when asked. Turn confirmed findings into a
    signature, list candidates by mtime and size, find marker line numbers,
    dispatch `prompts/similar-session.md` per candidate in parallel, and

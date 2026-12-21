@@ -16,21 +16,24 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 9
+          version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
       # setup-node 会写入占位符 //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}
-      # 此步骤在 setup-node 之后净化 NPM_TOKEN，写入 NODE_AUTH_TOKEN 与 ~/.npmrc
+      # 此步骤在 setup-node 之后净化 NPM_TOKEN，只把结果放进本步骤的输出；
+      # 令牌不写 GITHUB_ENV / ~/.npmrc：pnpm install 的依赖生命周期脚本与后续
+      # build/verify 都继承不到它，需要认证的 npm 步骤各自用 env 注入。
       - name: 净化 NPM_TOKEN 并注入认证
+        id: npm_auth
         env:
           RAW_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -42,8 +45,6 @@ jobs:
           fi
           node <<'NODE'
           const fs = require('fs');
-          const os = require('os');
-          const path = require('path');
           let raw = process.env.RAW_TOKEN || '';
           let clean = raw.replace(/^\uFEFF/, '').replace(/[\r\n]/g, '').trim();
           clean = clean.replace(/^["'`]+|["'`]+$/g, '').trim();
@@ -52,21 +53,28 @@ jobs:
             console.error('::error::NPM_TOKEN 净化后为空，请检查 Secrets 是否粘贴了换行/空白');
             process.exit(1);
           }
-          if (!/^npm_[A-Za-z0-9_\-]+$/.test(clean) && clean.length < 20) {
+          if (!/^npm_[A-Za-z0-9_\-]+$/.test(clean) || clean.length < 20) {
             console.warn(`::warning::NPM_TOKEN 格式异常（长度 ${clean.length}），请确认是 npm Access Token（应以 npm_ 开头）`);
           }
-          fs.appendFileSync(process.env.GITHUB_ENV, `NODE_AUTH_TOKEN=${clean}\n`);
-          const npmrc = path.join(os.homedir(), '.npmrc');
-          fs.writeFileSync(npmrc, `//registry.npmjs.org/:_authToken=${clean}\nregistry=https://registry.npmjs.org/\n`);
-          console.log(`NPM_TOKEN 已净化（长度 ${clean.length}）并写入 NODE_AUTH_TOKEN 与 ~/.npmrc`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `token=${clean}\n`);
+          console.log(`NPM_TOKEN 已净化（长度 ${clean.length}），仅需认证的 npm 步骤会通过 NODE_AUTH_TOKEN 读到它`);
           NODE
-          echo "已写入 ~/.npmrc（脱敏预览）："
-          sed 's/:_authToken=.*/:_authToken=***/' ~/.npmrc
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
-      - run: node scripts/verify.mjs
+
+      # lib/ 已入库（GitHub 直装免构建），而 verify 里的 npm test 会再次构建：
+      # 必须先在这里对账，已提交的 lib/ 与 src/ 的漂移才不会被测试内的重建掩盖。
+      # git add --intent-to-add 让未跟踪的新产物也进入 diff，否则新增模块漏提交 lib 时门禁看不见。
+      - name: 校验已提交的 lib/ 与 src/ 一致
+        run: git add --intent-to-add lib && git diff --exit-code --ignore-cr-at-eol -- lib
+
+      # 发布前必须过完整门禁，而不是只跑 verify.mjs：verify 含单测、技能开关与
+      # 同名优先级实测。tag 可能指向未过 CI 的提交，这里重跑一遍才能兜住。
+      - run: pnpm verify
+      # 徽章与 engines.dsh 必须同源，否则发出去的 README 对用户说谎
+      - run: node scripts/update-badges.mjs --check
 
       - name: 校验 tag 与 package.json 版本一致
         run: |
@@ -79,7 +87,19 @@ jobs:
           fi
           echo "版本一致: $TAG -> $PKG_VER"
 
+      # -dsh.N 是演进线，必须用 dsh 标签发布，否则 npm 默认把它写成 latest。
+      - name: 计算 npm dist-tag
+        id: npm_tag
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          VER="${TAG#v}"
+          NPM_TAG=$(node scripts/npm-tag.mjs "$VER")
+          echo "$VER -> $NPM_TAG"
+          echo "tag=$NPM_TAG" >> "$GITHUB_OUTPUT"
+
       - name: 校验 npm 认证有效
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.npm_auth.outputs.token }}
         run: npm whoami --registry https://registry.npmjs.org
 
       - name: 检查版本是否已发布（幂等保护）
@@ -94,10 +114,23 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # 主包发布前先构建并自检真实变体 tarball（与 ci.yml 的双包名自检同一强度）。
+      # 变体的漂移点若在这里失败，主包还没发出去，不会形成半发布；
+      # 同一个 tarball 供后面的变体发布步骤复用，避免两次构建结果不一致。
+      - name: 预检无 scope 变体 tarball
+        id: variant_precheck
+        run: |
+          set -euo pipefail
+          TGZ=$(node scripts/pack-variant.mjs dsh-superpower | tail -1)
+          node scripts/check-variant-tarball.mjs "$TGZ" dsh-superpower
+          echo "tgz=$TGZ" >> "$GITHUB_OUTPUT"
+
       - name: 发布到 npm
         # 显式指定官方 registry，避免 runner 上 npm 配置（镜像/环境变量）干扰导致静默发布失败
         if: steps.npm_check.outputs.skip != 'true'
-        run: npm publish --access public --registry https://registry.npmjs.org
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.npm_auth.outputs.token }}
+        run: npm publish --access public --tag "${{ steps.npm_tag.outputs.tag }}" --registry https://registry.npmjs.org
 
       # 双包名同源发布：无 scope 包名与 scoped 包名内容一致、版本同号。
       # 两个包名的 engines.dsh 相同，服务同一批宿主；用户装哪个名字都拿到同一份代码。
@@ -114,31 +147,42 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 构建并发布无 scope 变体
+      - name: 发布无 scope 变体
         if: steps.variant_check.outputs.skip != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.npm_auth.outputs.token }}
         run: |
           set -euo pipefail
-          TGZ=$(node scripts/pack-variant.mjs dsh-superpower | tail -1)
+          # 复用预检过的同一 tarball：预检与发布必须是同一份产物，否则预检等于没做
+          TGZ="${{ steps.variant_precheck.outputs.tgz }}"
+          test -f "$TGZ"
           echo "变体 tarball: $TGZ"
-          npm publish "$TGZ" --access public --registry https://registry.npmjs.org
+          npm publish "$TGZ" --access public --tag "${{ steps.npm_tag.outputs.tag }}" --registry https://registry.npmjs.org
 
       # 7.0.0 发布早于平台专属化改造（736f443），tarball 残留非 DSH 文件，
       # 每次正式发版时同步废弃它，确保 npm latest 指向当前干净版本。
       - name: 废弃已污染的 7.0.0
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.npm_auth.outputs.token }}
         run: |
           npm deprecate "@wenaixi/dsh-superpower@7.0.0" "该版本发布早于平台专属化改造，tarball 残留非 DSH 平台文件；请升级到最新版（7.0.1+）。" --registry https://registry.npmjs.org || true
 
       # 为 -dsh.N 系列显式打 dsh dist-tag，避免被默认的 latest 抢占。
-      # 见 CLAUDE.md 第 10 章 "dist-tag 策略"。
+      # 发布时已按 npm-tag 用 --tag dsh，latest 不再被 -dsh.N 覆盖；
+      # 这里再补齐指针，并同时覆盖两个包名（无 scope 变体的 dsh 标签曾停在 6.3.0-dsh.6）。
       - name: 为 -dsh.N 系列打 dsh dist-tag
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          NODE_AUTH_TOKEN: ${{ steps.npm_auth.outputs.token }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
           VER="${TAG#v}"
-          if echo "$VER" | grep -Eq -- "-dsh\.[0-9]+$"; then
-            echo "为 $VER 显式打 dsh dist-tag"
-            npm dist-tag add "@wenaixi/dsh-superpower@$VER" dsh
+          if [ "${{ steps.npm_tag.outputs.tag }}" = "dsh" ]; then
+            for PKG in "@wenaixi/dsh-superpower" "dsh-superpower"; do
+              echo "为 $PKG@$VER 显式打 dsh dist-tag"
+              npm dist-tag add "$PKG@$VER" dsh --registry https://registry.npmjs.org
+            done
           else
             echo "$VER 不是 -dsh.N 形态，跳过 dsh dist-tag"
           fi
@@ -199,7 +243,7 @@ jobs:
           NODE
 
       - name: 创建 GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.changelog.outputs.tag }}
           name: ${{ steps.changelog.outputs.tag }}

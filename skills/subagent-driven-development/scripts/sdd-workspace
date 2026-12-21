@@ -30,6 +30,41 @@
 # Usage: sdd-workspace PLAN_FILE
 set -euo pipefail
 
+# Windows filesystems are case-insensitive, so physical paths that differ only
+# in case name the same directory: fold before comparing them as prefixes.
+fold_case() {
+  case "$(uname -s)" in
+    CYGWIN*|MINGW*|MSYS*) printf '%s' "$1" | tr '[:upper:]' '[:lower:]' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# True when the physical workspace path $1 lies inside the repository root $2.
+# Extracted from guard_workspace so the refusal stays testable with ordinary
+# directories: a real symlinked workspace cannot always be created (Windows
+# without link privileges), and an untested refusal branch is a silent one.
+workspace_inside_repo() {
+  case "$(fold_case "$1")" in
+    "$(fold_case "$2")/.superpowers/sdd"/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Self-check entry point used by the test suite: exercise only the containment
+# decision with plain directories, then exit. The production path never
+# reaches it because it is handled before the PLAN_FILE argument.
+if [ "${1:-}" = "--check-containment" ]; then
+  if [ $# -ne 3 ]; then
+    echo "usage: sdd-workspace --check-containment REPO_ROOT WORKSPACE_DIR" >&2
+    exit 2
+  fi
+  root_phys=$(CDPATH= cd -- "$2" && pwd -P)
+  dir_phys=$(CDPATH= cd -- "$3" && pwd -P)
+  if workspace_inside_repo "$dir_phys" "$root_phys"; then exit 0; fi
+  echo "SDD workspace escapes the repository: $dir_phys" >&2
+  exit 2
+fi
+
 if [ $# -ne 1 ]; then
   echo "usage: sdd-workspace PLAN_FILE" >&2
   exit 2
@@ -43,7 +78,26 @@ slug=$(basename "$plan" .md)
   || { echo "cannot derive a workspace name from: $plan" >&2; exit 2; }
 
 root=$(git rev-parse --show-toplevel)
+root_phys=$(CDPATH= cd -- "$root" && pwd -P)
 base="$root/.superpowers/sdd"
+
+# A symlinked workspace component redirects every brief, log and ledger write
+# outside the repository, and the finish-time cleanup could then delete files
+# there too. Refuse one before creating or writing anything, then prove with
+# the physical path that no leftover component escaped anyway (a directory may
+# be reached through a link that only exists in an intermediate component).
+guard_workspace() {
+  if [ -L "$root/.superpowers" ] || [ -L "$base" ] || [ -L "$1" ]; then
+    echo "refusing SDD workspace through a symlink: $1" >&2
+    exit 2
+  fi
+  mkdir -p "$1"
+  dir_phys=$(CDPATH= cd -- "$1" && pwd -P)
+  if ! workspace_inside_repo "$dir_phys" "$root_phys"; then
+    echo "SDD workspace escapes the repository: $dir_phys" >&2
+    exit 2
+  fi
+}
 
 # Normalize the plan path (physical directory, so relative/absolute/../
 # spellings of one plan compare equal) and express it as the marker value:
@@ -59,10 +113,10 @@ esac
 # marker must name this plan; a missing marker means a new workspace or a
 # pre-marker legacy one, and either way the plan claims it by writing one.
 owns() {
+  guard_workspace "$1"
   if [ -e "$1/plan-path" ]; then
     [ "$(cat "$1/plan-path")" = "$plan_id" ]
   else
-    mkdir -p "$1"
     printf '%s\n' "$plan_id" > "$1/plan-path"
   fi
 }

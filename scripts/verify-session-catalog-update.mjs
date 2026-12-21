@@ -11,56 +11,40 @@
  * 5. 历史事件零改动验证：证明历史前缀未变，LLM Prompt Cache 得到保全。
  */
 
-import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context, resolveConfig } from '@deepseek-ai/cordis'
 import { createVolatile, updateVolatile } from '@deepseek-ai/cosmokit'
 import { check, freshRegistry, exitByFailed } from './lib/harness-common.mjs'
 import superpowers from '../lib/superpowers.js'
 
 /**
- * 定位官方 dsh-tool-skill 模块。
- *
- * 旧实现把路径写死成 .cache-repos/asar/...，那是某次解包留下的临时目录，
- * 干净检出与 CI 上都不存在，脚本直接崩在静态 import 处。改为按以下顺序探测，
- * 全部失败时明确跳过（退出码 0），绝不把「环境缺件」伪装成产品失败。
+ * 官方 dsh-tool-skill 是 package.json 声明的 devDependency，必须从仓库依赖树直接解析。
+ * 缺失、导入失败或 fiber 未激活都是环境/装配失败，必须非零退出，不能用 exit(0) 伪装通过。
  */
-const probeRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const candidates = [
-  // 1. 本仓 node_modules（pnpm 装好后正常可达）
-  join(probeRoot, 'node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
-  // 2. 宿主运行时安装树（本机全局 CLI）
-  ...(['APPDATA', 'HOME'].flatMap((key) => {
-    const base = process.env[key]
-    return base === undefined ? [] : [
-      join(base, 'npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
-      join(base, 'AppData/Roaming/npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tool-skill/lib/index.js'),
-    ]
-  })),
-]
-const toolSkillPath = candidates.find((p) => existsSync(p))
-if (toolSkillPath === undefined) {
-  console.log('[verify-catalog-update] 跳过：未找到 @deepseek-ai/dsh-tool-skill（干净检出/CI 属预期）')
-  process.exit(0)
-}
 let toolSkill
 try {
-  toolSkill = await import(pathToFileURL(toolSkillPath).href)
+  toolSkill = await import('@deepseek-ai/dsh-tool-skill')
 } catch (err) {
-  // 宿主安装树里的 schemastery 是转发 shim，内部用绝对路径字符串做 ES import，
-  // 在 Windows 上必然抛 ERR_UNSUPPORTED_ESM_URL_SCHEME。这是宿主布局的产物，
-  // 与本插件无关：明确跳过，不把环境缺件伪装成产品失败。
-  console.log('[verify-catalog-update] 跳过：dsh-tool-skill 无法加载（' + (err?.code ?? err?.message ?? String(err)) + '）')
-  process.exit(0)
+  console.error('[verify-catalog-update] FAIL: 无法加载 @deepseek-ai/dsh-tool-skill（' +
+    (err?.code ?? err?.message ?? String(err)) + '）；请先安装声明的官方开发依赖')
+  process.exit(1)
 }
 
 const state = { failed: 0 }
 console.log('[verify-catalog-update] 开始深度实机核实：已存在会话更新机制与缓存保全...\n')
 
-// 建立集成环境：装配 SkillRegistry、最小 tools/agents 支撑服务、dsh-tool-skill 与 dsh-superpower
-async function setupIntegratedHarness(rawConfig = {}) {
+// 建立集成环境：装配 SkillRegistry、最小 tools/agents/workingDirectory 支撑服务、
+// dsh-tool-skill 与 dsh-superpower
+async function setupIntegratedHarness(rawConfig = {}, hostLocale) {
   const ctx = await freshRegistry()
+
+  // 可选宿主界面语言偏好：不提供 settings 时 hostLanguage() 为 undefined，
+  // catalog 按宿主 FALLBACK_LOCALE(en) 兜底英文；需要中文初始目录的场景必须显式给 zh。
+  if (hostLocale !== undefined) {
+    ctx.provide('settings')
+    ctx.settings = {
+      describe: () => [{ ns: 'locale', value: { preference: hostLocale } }],
+    }
+  }
 
   // 1. 最小 tools 服务：支撑 dsh-tool-skill 注册并反查 skillTool
   let registeredTool
@@ -74,10 +58,27 @@ async function setupIntegratedHarness(rawConfig = {}) {
   ctx.provide('agents')
   ctx.agents = {}
 
-  // 3. 挂载官方 dsh-tool-skill
-  await ctx.plugin(toolSkill)
+  // 3. 最小 workingDirectory 服务：dsh-tool-skill 的 inject 含 workingDirectory，
+  //    它的 pre-step 监听经 host()/ensure() 解析 cwd。缺这个服务时 fiber 停在 PENDING，
+  //    ctx.plugin() 却照样正常 resolve，后续场景会在半装配环境里假红。
+  ctx.provide('workingDirectory')
+  ctx.workingDirectory = {
+    host: () => undefined,
+    get: () => process.cwd(),
+    ensure: async () => process.cwd(),
+  }
 
-  // 4. 挂载本插件
+  // 4. 挂载官方 dsh-tool-skill，并确认 fiber 真正激活而不是停在 PENDING
+  const toolSkillFiber = await ctx.plugin(toolSkill)
+  // FiberState 是 cordis 的 const enum，运行时被擦除，只能比对数值：ACTIVE = 2。
+  const FIBER_STATE_ACTIVE = 2
+  if (toolSkillFiber.state !== FIBER_STATE_ACTIVE) {
+    console.error('[verify-catalog-update] FAIL: dsh-tool-skill fiber 未激活（state=' + toolSkillFiber.state + '），' +
+      '集成环境缺少它 inject 的宿主服务')
+    process.exit(1)
+  }
+
+  // 5. 挂载本插件
   const config = resolveConfig(
     { name: superpowers.name, inject: superpowers.inject, Config: superpowers.Config, apply: superpowers.apply },
     { providerName: 'superpowers', ...rawConfig }
@@ -147,7 +148,8 @@ function createMockAgent(sessionHistoryEvents = []) {
 // ---------------------------------------------------------------------------
 {
   console.log('\n--- 场景 2：语言切换为英文（language: en） ---')
-  const { ctx, config } = await setupIntegratedHarness({})
+  // 显式预置宿主中文偏好：历史第一轮中文目录与随后的 language: en 切换确实方向不同。
+  const { ctx, config } = await setupIntegratedHarness({}, 'zh')
 
   // 历史第一轮为中文目录
   const snapshotZh = await ctx.skills.snapshot()

@@ -4,6 +4,99 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [8.1.10] - 2026-12-22
+
+### Added
+
+- **官方依赖与门禁接线**：`devDependencies` 新增 `@deepseek-ai/cordis-plugin-loader@1.2.1`
+  与 `@deepseek-ai/dsh-tool-skill@0.3.0-rc.4`；`pnpm verify` 纳入会话目录更新实证探针
+  `scripts/verify-session-catalog-update.mjs`，`check-skill-switches.mjs` 新增真实 Loader
+  `create/update/await` 的 volatile 派发场景。缺少这两个已声明依赖时，两个探针均按
+  fail-closed 非零退出，不再伪装通过。
+- **仓库 issue 模板**：新增 `.github/ISSUE_TEMPLATE/diagnosis_report.md`，字段与
+  `skills/diagnosing-superpowers/templates/issue.md` 同源，`github-issues.md` 的 fallback 链接可直接渲染。
+- **浏览器手动验收依赖声明**：新增 `scripts/browser/requirements.txt`（`playwright==1.66.0`、
+  `PyYAML==6.0.5`），README 双语给出安装命令并保持“可选、手动、非自动门禁”边界。
+- **回归护栏**：新增 `scripts/document-policy.test.mjs`（调用策略布尔矩阵、旧键拒绝、
+  `description_zh` 回退与契约映射）、`scripts/browser/verify_common.py` 共享隔离/脱敏/等待模块，
+  以及客户端真实 Config 契约、FIFO/generation 分层桩、并发/脏语言/中英语言提示测试。
+
+### Changed
+
+- **开发依赖对齐 DSH `0.3.0-rc.4`**：`devDependencies` 的 `@deepseek-ai/dsh-skill` 已由
+  `0.3.0-rc.1` 刷到 `0.3.0-rc.4`（提交 `ee8487d`），`@deepseek-ai/cordis` 为 `4.2.1`、
+  `@deepseek-ai/schemastery` 为 `3.20.1`、`@deepseek-ai/cosmokit` 为 `~1.10.0`，锁文件同步。
+  因此下方 `[8.1.9]` 的 Notes 中关于开发依赖的记录只是发布时的历史，以本节为准。
+- **`engines.node` 对齐宿主运行时**：由 `>=20` 改为 `^24.22.3 || >=26.13.1`（DSH 宿主自身
+  已不支持 Node 20）。两份 README 的 Node 徽章同步更新，并新增
+  `scripts/node-badge.test.mjs` 断言徽章解码后与 `engines.node` 逐字相等，区间再变时徽章不会静默漂移。
+- **隔离实例指引改一次性 `DSH_HOME`**：`CONTRIBUTING.md` 删除会替换目标 profile 的
+  `--from-default-profile` 危险示例，改为先 `export DSH_HOME=/tmp/dsh-verify-$(date +%s)`，
+  再用 `dsh plugin --profile verify add @deepseek-ai/dsh-web-app` 新建独立 profile 并安装本地 tarball；
+  `docs-sync.test.mjs` 锁定该安全步骤与 `--from-default-profile` 禁令。
+- **会话目录探针 fail-closed**：缺 `@deepseek-ai/dsh-tool-skill`、导入失败或 fiber 未激活
+  不再 `exit 0` 跳过，改为明确 FAIL 并以非零退出。
+- **浏览器验收工具加固**：两个 Python 脚本新增显式 `DSH_VERIFY_ISOLATED=1` 隔离守卫
+  （拒绝 3080、非回环、query token、真实 `~/.dsh` 与主 profile，失败前不导入 playwright/不写探针）、
+  仅输出本插件脱敏摘要、子 Node 探针去除 `DSH_WEB_TOKEN`/令牌环境变量；UI 脚本等待超时或目标禁用
+  即失败，YAML 断言改用 `yaml.safe_load` 结构判定，定位限定工具条/语言栏/搜索框并按中英宿主选文案；
+  模型探针补 `language` 传递与包名/版本/真实路径输出，支持 `VERIFY_EXPECTED_PLUGIN_ROOT` 拒绝旧包，
+  docstring/README 明确其仅为无继承层 `disabled` YAML 重放辅助，不经过真实 settings/ConfigForm/Loader。
+- **文档诚实化与路径修正**：`using-superpowers/SKILL.md` 统一描述为单一总开关（删除分侧 when off 与复数 Toggles）；
+  `diagnosing-superpowers` 等文档修正 7 处历史失效目录路径与本机盘符路径（`dsh-tools.md` 改为官方仓库 URL）；
+  `CONTRIBUTING.md` 把 `check-same-name-priority-fs.mjs` 改为可选本机实测口径；
+  `docs/compatibility.md`、`CONTEXT.md` 同步宿主事件与缓存/完整性/开关语义；README 补充语言自动模式与离线门禁的已知限制。
+- **门禁从子串/正则升级为结构与 AST**：资源孤儿按真实引用解析的完整路径判定并接入 `verify.mjs` 失败出口；
+  `require` 清单用 TypeScript AST 提取（支持无插值模板、括号、常量拼接、简单别名，动态实参报错）；
+  样式回收契约用 AST 校验真实 `ctx.effect` 回调中的创建/标记/appendChild/disposer `.remove()`，
+  删除 600 字符窗口与字符串剥注释；同步引擎未豁免块差异、缺失本地文件、正文假 token 与 fences 差异均改为真实失败。
+- **npm dist-tag 规则收口（工作树既有改动记入）**：`-dsh.N` 演进线走 `dsh`，普通预发布（如 `-rc`/`-alpha`）走 `next`，
+  仅正式版走 `latest`；`release.yml` 的主包与无 scope 变体包发布都显式使用计算出的标签。
+
+### Fixed
+
+- **Host 语言缓存**：`hostLanguage()` 只缓存可判定结果；settings 缺失或 `describe()` 抛错等未解析结果
+  不缓存、下一次查询自动重算（settings 晚到或 describe 恢复无需事件）；`describe()` 成功且明确无偏好时
+  仍缓存稳定 `undefined`，避免默认用户每轮重扫。
+- **公开取消契约**：`SkillCatalog.getDefinition` 入口合并 `lifetimeSignal` 与 `signal` 并贯通入口检查、
+  热重读与 catch，取消时保留自定义原因且不读盘。
+- **完整性报告**：`verifyIntegrity().ok` 纳入 `isLastScanComplete()`，有界重扫耗尽后不再假绿；
+  完整缺失根空目录仍健康。
+- **事件监听收敛**：移除无过滤的全局 `skills/change` 监听，无关 provider 注册不再触发本插件全量重扫；
+  磁盘变化继续由三键指纹自愈，自身开关/语言仍经 `loader/volatile-update`、`app-boot/config-reload` 失效。
+- **客户端并发与修复状态**：同名重叠批量写入按名计数，只有所有持有操作结束才释放 pending；
+  `repairing` 进入快照并驱动行开关/批量/语言/修复按钮禁用，重复修复给可见 `repairBusy`，
+  修复在飞时普通写入被拒；pending 归零后自动清除瞬态 `repairBusy` 且不误清 `repairFailed`。
+- **客户端脏语言**：继承层非 `zh/en` 语言不再锁定“跟随宿主”或宣称部署默认已设置；
+  用户层非标准语言按未配置处理并显示修复入口（显式 `null` 仍算已配置覆盖）。
+- **同步引擎假 PASS**：未豁免块行数/内容差异计入 fails，缺失本地文件与仅正文出现的 token 均报 issue，
+  fences 有差异/块数不同即 `ok:false`，CLI `all` 不再对未豁免差异退出 0。
+- **技能文档**：修正历史失效目录路径与 `$env:` 示例表述；孤儿门禁暴露的未链接引用改为真实 Markdown 链接/
+  反引号引用，或在豁免文件中仍计数真实存在引用。
+- **secret 文档守卫**：识别裸 `printenv`、`env` 全量输出、PowerShell `$env:`/`Env:` 读取与
+  `2>/dev/null` 仅丢 stderr 的绕过；扫描范围扩到 `skills/` 下全部随包文本资产，脚本中的普通局部变量不误报。
+
+### Removed
+
+- 删除 `package.json` 的假 `lint` 脚本（`eslint ... || echo skipped` 会把未安装/失败吞成 exit 0）；
+  项目未安装/未配置 eslint，不新增相关依赖。
+- 删除无过滤的 `skills/change` 监听及其 disposer；删除 `contract.mjs` 中已无引用的字符串括号配平 helper
+  与 `src/client.js` 中失效的 `hasLanguageField`。
+
+### Security
+
+- 手动浏览器验收脚本不再打印整份 `cordis.patch.yml`、其它插件条目或令牌，异常只输出不含 token 的基础地址/异常类型；
+  路径参数必须为绝对路径且不得落在真实 `~/.dsh` 下，profile 必须位于一次性 `DSH_HOME/profiles` 下。
+  真实 Chromium/隔离 Web 实例验收仍属手动边界，本次自动门禁未运行它们。
+- secret 守卫与隔离守卫均补充正反例测试；把收尾摘要替换为整份 patch 输出的变异体会被同一脱敏断言抓红。
+
+### Notes
+
+- 自动语言模式读取宿主保存的 `locale` 偏好；宿主未保存偏好时，模型目录与 `/` 唤出栏的技能描述按英文取词，
+  即使浏览器/系统界面回退为中文也不会切到中文描述。真正跟随浏览器活动语言需要后续把浏览器侧语言回传 Host。
+- 自动门禁不启动真实浏览器或真实 DSH Web 实例；真实 DOM/React 渲染、真实 `app-boot/config-reload` 与 settings 派发
+  仍需在一次性隔离实例上人工验收。手动模型探针只重放无继承层的 `disabled` YAML 子集。
+
 ## [8.1.9] - 2026-12-15
 
 ### Changed
@@ -37,9 +130,9 @@
 
 ### Notes
 
-- **开发依赖未刷版**：`devDependencies` 中 `@deepseek-ai/dsh-skill` 仍为 `0.3.0-rc.1`。
-  本仓使用 pnpm 布局（`pnpm-lock.yaml`），但本机无 pnpm/corepack，按纪律未用 npm 强行刷版，
-  锁文件保持 rc.1 真值；待装上 pnpm 后单独刷到 `0.3.0-rc.2` 并更新锁文件。
+- **开发依赖版本记录**：`devDependencies` 中 `@deepseek-ai/dsh-skill` 在 8.1.9 发布时为 `0.3.0-rc.1`。
+  本仓使用 pnpm 布局（`pnpm-lock.yaml`），但当时本机无 pnpm/corepack，按纪律未用 npm 强行刷版，
+  发布时锁文件仍为 rc.1。
   本轮代码面零改动（仅声明、文档、测试与徽章），rc.1/rc.2 的 `dsh-skill` API 无差异（见 8.1.8 核对结论）。
 - 双包名分发不变：`@wenaixi/dsh-superpower` 与变体包 `dsh-superpower` 同源同版本，
   发版时由 `release.yml` 按既有流程双发。
@@ -117,7 +210,7 @@
 
 ### Changed
 
-- **`engines.dsh` 补上版本上限 `<0.3.0-0`**：此前只有下限 `>=0.2.2-rc.1`，宿主升到
+- **`engines.dsh` 补上版本上限 `<=0.2.3-alpha.4`**：此前只有下限 `>=0.2.2-rc.1`，宿主升到
   0.3 系列时包管理器仍会判定为兼容，装上不兼容的版本却没有明确拒绝。现在区间为
   `>=0.2.2-rc.1 <=0.2.3-alpha.4`，与宿主闸门的 `includePrerelease` 判定一致。
 - **README 安装段改为通用写法**：此前 9 处写死 `--profile web`，还带一个已经过期的
@@ -574,6 +667,18 @@
 
 上游 `v6.2.0` / `v6.1.x` / `v6.0.x` 等变更见上游仓库 Release Notes。上游 `package.json#version` 变更时，本仓库同步 bump。
 
+[8.1.9]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.9
+[8.1.8]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.8
+[8.1.7]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.7
+[8.1.6]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.6
+[8.1.5]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.5
+[8.1.4]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.4
+[8.1.3]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.3
+[8.1.2]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.2
+[8.1.1]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.1
+[8.1.0]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.0
+[8.0.1]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.0.1
+[8.0.0]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.0.0
 [7.7.0]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v7.7.0
 [7.5.8]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v7.5.8
 [7.5.7]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v7.5.7

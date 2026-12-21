@@ -42,14 +42,31 @@ function lowerBound(range) {
 
 /** 下界必须落在 React 19.3.1 线上：主版本为 19，且不低于 19.3.1。 */
 function assertOnReact19Line(field, range) {
-  const bound = lowerBound(range)
-  assert.notEqual(bound, null, field + ' 的版本区间无法解析: ' + JSON.stringify(range))
-  assert.equal(bound[0], 19, field + ' 主版本必须是 19（宿主 rc.1 只供给 React 19 线）: ' + range)
-  const belowFloor =
-    bound[1] < REACT_FLOOR[1] ||
-    (bound[1] === REACT_FLOOR[1] && bound[2] < REACT_FLOOR[2])
-  assert.equal(belowFloor, false, field + ' 低于宿主实际版本 ' + REACT_FLOOR.join('.') + ': ' + range)
+  assert.equal(typeof range, 'string', field + ' 的版本区间必须是字符串: ' + JSON.stringify(range))
+  /* 复合区间必须逐个子句判定：只读开头一段时，'^19.3.1 || ^18.2.0'
+     会被读成 19 线并全绿，而备选的 18 线恰恰是宿主不支持的。 */
+  const clauses = range.split('||').map((clause) => clause.trim()).filter(Boolean)
+  assert.ok(clauses.length > 0, field + ' 的版本区间为空: ' + JSON.stringify(range))
+  for (const clause of clauses) {
+    const bound = lowerBound(clause)
+    assert.notEqual(bound, null, field + ' 的版本区间无法解析: ' + JSON.stringify(clause))
+    assert.equal(bound[0], 19, field + ' 主版本必须是 19（宿主只供给 React 19 线）: ' + clause)
+    const belowFloor =
+      bound[1] < REACT_FLOOR[1] ||
+      (bound[1] === REACT_FLOOR[1] && bound[2] < REACT_FLOOR[2])
+    assert.equal(belowFloor, false, field + ' 低于宿主实际版本 ' + REACT_FLOOR.join('.') + ': ' + clause)
+  }
 }
+
+test('复合区间的每个子句都必须落在 19.3.1 线：|| 备选 18 线必须判失败', () => {
+  assert.throws(
+    () => assertOnReact19Line('probe', '^19.3.1 || ^18.2.0'),
+    /主版本必须是 19/,
+    '|| 后备的 18 线被忽略了',
+  )
+  // 正对照：两个子句都在 19.3.1 线上时仍然通过
+  assertOnReact19Line('probe', '^19.3.1 || ^19.4.0')
+})
 
 test('peerDependencies.react 必须落在 ^19.3.1 线', () => {
   const declared = pkg.peerDependencies?.react

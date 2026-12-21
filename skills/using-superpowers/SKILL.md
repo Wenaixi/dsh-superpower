@@ -29,8 +29,8 @@ Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it h
 
 When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Superpowers' most common process skills, but the rule holds for any of them.
 
-- "Let's build X" → superpowers:brainstorming first, then implementation skills.
-- "Fix this bug" → superpowers:systematic-debugging first, then domain skills.
+- "Let's build X" → brainstorming first, then implementation skills.
+- "Fix this bug" → systematic-debugging first, then domain skills.
 
 ## Red Flags
 
@@ -53,18 +53,16 @@ These thoughts mean STOP—you're rationalizing:
 
 ## Skill Switches
 
-Each of the 15 skills in this bundle has one switch on the detail page of the `@wenaixi/dsh-superpower` card in the DSH Web GUI plugin manager:
+Each of the 15 skills in this bundle has one switch on the detail page of the **Superpowers Skill Suite** card (`@wenaixi/dsh-superpower`, or `dsh-superpower`) in the DSH Web GUI plugin manager. Each skill has exactly one master switch: turning it off disables both sides through the same switch — the skill disappears from the model's available skill catalog and `skill` tool calls are rejected, and it no longer appears in slash-command completion or the CLI skill list. There are no separate model-side or user-side switches; state is stored solely in the profile's `cordis.patch.yml` under the `disabled` table (`<skill>: true` turns that same switch off for both sides).
 
-- **Model invocable:** when off, the skill no longer appears in the model's available skill catalog and `skill` tool calls are rejected.
-- **User invocable:** when off, the skill no longer appears in slash-command completion or the CLI skill list.
-
-Toggles take effect immediately; the current turn is unaffected, and the next turn sees the new catalog. State is stored in the profile's `cordis.patch.yml` under the `disabled` table.
+Switching takes effect immediately; the current turn is unaffected, and the next turn sees the new catalog.
 
 ## Platform Adaptation
 
 This bundle is designed natively for **DSH (DeepSeek Harness)** and supports only the DSH platform:
 
-- DSH tool mapping: `references/dsh-tools.md` — every skill in this bundle assumes DSH tools (Bash -> pwsh, Read/Write/Edit -> fs, Glob/Grep -> fs-search, Task/Subagent -> subagent/subagent_fork, TodoWrite -> todo_write, AskUserQuestion -> ask_user_question, Skill -> skill, WebSearch/WebFetch -> web_search/web_fetch). The `workflow` tool is not part of the default assembly; use `subagent` fan-out or enable the workflow row explicitly.
+- Skill naming: DSH has no provider prefix syntax. Skill names are flat (the directory name under `skills/`); call `skill` with the bare name (for example `brainstorming`), never `superpowers:<name>`.
+- DSH tool mapping: `references/dsh-tools.md` — every skill in this bundle assumes DSH tools (Bash -> pwsh, Read/Write/Edit -> fs, Glob/Grep -> fs-search, Task/Subagent -> subagent/subagent_fork, TodoWrite -> todo_write, AskUserQuestion -> ask_user_question, Skill -> skill, WebSearch/WebFetch -> web_search/web_fetch). The `workflow` tool is available in presets that enable the workflow row (for example `standard` and `ptc`); it is absent in `minimal` presets or when that row is disabled. When it is unavailable, use `subagent` fan-out instead.
 ## User Instructions
 
 User instructions (CLAUDE.md, AGENTS.md, GEMINI.md, etc, direct requests) take precedence over skills, which in turn override default behavior. Only skip skill workflows or instructions when your human partner has explicitly told you to.

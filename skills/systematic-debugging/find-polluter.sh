@@ -18,6 +18,14 @@ echo "[INFO] Searching for test that creates: $POLLUTION_CHECK"
 echo "Test pattern: $TEST_PATTERN"
 echo ""
 
+# Pollution that predates the run cannot be attributed to any test: every case
+# would have to be skipped, and reporting "all tests clean" would be a lie.
+if [ -e "$POLLUTION_CHECK" ]; then
+  echo "[ERROR] Pollution already exists before any test ran: $POLLUTION_CHECK"
+  echo "   Cannot attribute it to a test. Clean it up first, then re-run."
+  exit 2
+fi
+
 # Get list of test files (find . emits ./-prefixed paths, so accept the
 # pattern written with or without a leading ./)
 TEST_PATTERN="${TEST_PATTERN#./}"
@@ -31,18 +39,29 @@ else
   TOTAL=$(printf '%s\n' "$TEST_FILES" | wc -l | tr -d ' ')
 fi
 
+# Zero matches means no case can ever run: finishing with "all tests clean"
+# would be a false green, same as the pre-existing-pollution case above.
+if [ "$TOTAL" -eq 0 ]; then
+  echo "[ERROR] no test files matched: $TEST_PATTERN"
+  exit 2
+fi
+
 echo "Found $TOTAL test files"
 echo ""
 
 COUNT=0
-for TEST_FILE in $TEST_FILES; do
+# read -r keeps paths with spaces intact; a plain `for` over $TEST_FILES splits
+# them on IFS and runs each fragment as a separate test.
+while IFS= read -r TEST_FILE; do
+  [ -n "$TEST_FILE" ] || continue
   COUNT=$((COUNT + 1))
 
-  # Skip if pollution already exists
+  # Pollution appearing between cases is not attributable either (an external
+  # process may have created it), so stop instead of finishing with a false green.
   if [ -e "$POLLUTION_CHECK" ]; then
-    echo "[WARN] Pollution already exists before test $COUNT/$TOTAL"
-    echo "   Skipping: $TEST_FILE"
-    continue
+    echo "[ERROR] Pollution appeared outside a test run: $POLLUTION_CHECK"
+    echo "   Cannot attribute it to a test. Clean it up first, then re-run."
+    exit 2
   fi
 
   echo "[$COUNT/$TOTAL] Testing: $TEST_FILE"
@@ -65,7 +84,7 @@ for TEST_FILE in $TEST_FILES; do
     echo "  cat $TEST_FILE         # Review test code"
     exit 1
   fi
-done
+done <<< "$TEST_FILES"
 
 echo ""
 echo "[OK] No polluter found - all tests clean!"

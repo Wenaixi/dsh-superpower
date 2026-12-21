@@ -12,11 +12,11 @@
   - 扫描文件系统中的技能目录，过滤隐藏文件与非技能目录；
   - 探测每个子目录下的 `SKILL.md` 文件存活性；
   - 委托 `SkillDocument` 解析文档，执行名称去重与名称漂移（Directory Name vs Frontmatter Name）校验；
-  - 维护版本化不可变快照 (`cachedCandidates`)，未发生变动时 0 额外磁盘 I/O（失效判据为三键聚合指纹：目录 mtime + 根级目录名集合 + 各 SKILL.md mtime，覆盖正文编辑与增量新建技能两类窗口）；
+  - 维护版本化不可变快照 (`cachedCandidates`)，未变动时不重复读取文件内容（每轮仅根 stat + readdir + 各 SKILL.md stat 探测指纹，mtime 与 size 双比；失效判据为三键聚合指纹：目录 mtime + 根级目录名集合 + 各 SKILL.md mtime/size，覆盖正文编辑与增量新建技能两类窗口）；
   - 在 `getDefinition` 热重读时自动回写内部内存映射，彻底消灭状态撕裂隔离缝；
   - 统一编目领域门面：在 `listCandidates` 与 `getDefinition` 接口中原生支持 `switches` 策略并在模块内部原子完成开关覆盖（`applySwitches`），对外呈现最终不可变视图，彻底消灭外部调用方（如 `SuperpowersProvider`）的手动循环映射胶水代码；
-  - 对外暴露极简的 `invalidate()` 接口，深度联动 Cordis `skills/change` 事件；
-  - 对外提供 `verifyIntegrity()` 完整性体检接口，供测试脚本与治理流程复用。
+  - 对外暴露极简的 `invalidate()` 接口；磁盘目录变化由三键指纹探测自愈，本插件自身配置与宿主语言变化由 `loader/volatile-update`、`app-boot/config-reload` 事件触发主动失效，不监听宿主全局 `skills/change`；
+  - 对外提供 `verifyIntegrity()` 完整性体检接口，供测试脚本与治理流程复用；`.ok` 同时要求最近一次扫描完整可信（`isLastScanComplete()`）。
 - **接缝 (Seams)**: 位于物理文件系统 I/O 与 Cordis 运行时 Provider 之间，将复杂的文件探测、多语言取词与开关覆盖策略完全封装在门后。
 
 ### 2. SkillDocument (技能文档)
@@ -33,7 +33,7 @@
 - **定位**: 深度模块，位于 `src/switches.ts`，封装禁言表解包、语言偏好读取与调用策略覆盖，内建 `selfTest()`。
 - **职责**:
   - `readSwitches(config)` 读 `disabled` volatile 表——开关状态的唯一事实源；面板只写这一张表。
-  - 读取 `language` 偏好，缺失即 `undefined`，表示跟随宿主界面语言；
+  - 读取 `language` 偏好，缺失即 `undefined`，表示跟随宿主界面语言；宿主未设置 preference 时活动语言由浏览器/系统决定并以 `FALLBACK_LOCALE(en)` 兜底，故 catalog 与浏览器侧 `normalizeHostLanguage` 在缺省时均按 en 取词（真正跟随 active 需浏览器回传，属后续改动）；
   - `applySwitches()` 产出 `invocation` 覆盖，list 与 get 两条路径共用同一判定语义。
 - **接缝 (Seams)**: 位于 volatile 配置引用与 DSH 调用策略之间。
 
@@ -42,8 +42,8 @@
 - **职责**:
   - 维护 Cordis 插件的生命周期（注册、事件监听、卸载清理）；
   - 持有 `SkillCatalog` 实例，将 `list()` 和 `get()` 纯调度委托给编目模块；
-  - 读 `dsh-settings` 的 `locale` 条目拿宿主界面语言，与 `language` 偏好合成最终生效语言（结果缓存，`loader/volatile-update` 时失效）；
-  - 固化 `rank = 10` 优先级常数，保证本插件技能在同名裁决中胜出。
+  - 读 `dsh-settings` 的 `locale` 条目拿宿主界面语言，与 `language` 偏好合成最终生效语言（只缓存可判定结果，含明确无偏好的稳定 `undefined`；settings 缺失/`describe` 抛错等未解析结果不缓存，下一次查询自动重算；正常变化经 `loader/volatile-update` 与 `app-boot/config-reload` 清空）；
+  - 固化 `rank = 10` 优先级常数：同层内同名裁决按 rank 升序，本插件在全局层内优先；跨层时由最近层直接胜出，rank 不参与（默认 web/desktop 的 preset 层会遮蔽本 bundle 的全局层）。
 
 ### 5. SkillCandidate (候选技能元数据)
 - **定位**: 传输对象 (Contract Object)，轻量级技能概要，供模型在初次扫描时快速枚举。
@@ -106,4 +106,4 @@
 
 - **平台**：仅支持 DSH（DeepSeek Harness）；非 DSH 平台兼容层已全部移除
 - **发布纪律**：改 `package.json#version` 必须同步打 annotated tag 并推送；npm 禁止 unpublish，装包一律用最新版，历史上发布早于平台专属化改造的旧版本已 `npm deprecate`
-- **打包产物**：`npm pack --dry-run` 实测 86 个文件（package size ~187 kB，unpacked ~520 kB），随包只含 `lib/`、`skills/`、`locale/`、`icon.png`、`cordis.patch.yml`、README 双份与 LICENSE，全树扫描无非 DSH 平台残留
+- **打包产物**：`npm pack --dry-run --ignore-scripts` 实测 93 个文件（package size 290.9 kB，unpacked 839.9 kB），随包包含 `lib/`、`skills/`、`locale/`、`icon.png`、`cordis.patch.yml`、README 双份、CHANGELOG.md、CONTRIBUTING.md 与 LICENSE；数字随版本与内容漂移，以 `package.json` 的 `files` 白名单和实际 `npm pack --dry-run` 输出为准，全树扫描无非 DSH 平台残留

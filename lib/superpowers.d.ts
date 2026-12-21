@@ -2,14 +2,15 @@
  * @wenaixi/dsh-superpower — DSH 移植版 Superpowers
  *
  * 将 obra/superpowers 的 15 个 skill 以 DSH 原生 SkillProvider 形式暴露，
- * 通过 ctx.skills.registerProvider 注入全局层，rank 10 使本插件技能优先级最高：
- * 小于 dsh-skill-filesystem 的项目/用户根（100–500）与官方 bundled（600）。
+ * 通过 ctx.skills.registerProvider 注入全局层，同层内 rank 10 最小、优先级最高：
+ * 小于同层的 dsh-skill-filesystem 项目/用户根（100–500）与官方 bundled（600）。
+ * 跨层同名时 rank 不参与裁决，由最近层直接胜出（官方 SkillRegistry 语义）。
  */
 import type { Context, Volatile } from '@deepseek-ai/cordis';
 import Schema from '@deepseek-ai/schemastery';
 import { SkillCatalog } from './catalog.js';
 import { SkillDocument } from './document.js';
-export { SkillCatalog, EXPECTED_SKILL_COUNT, type SpecificationReport } from './catalog.js';
+export { SkillCatalog, EXPECTED_SKILL_COUNT, collectDirEntries, type SpecificationReport } from './catalog.js';
 export { SkillDocument, type SpecificationTestResult } from './document.js';
 export { SkillSwitches, applySwitches, extractCleanDisabled, extractCleanLanguage, extractCleanSwitches, isConfigCorrupted, readSwitches, type CleanSwitchesExtraction, } from './switches.js';
 declare module '@deepseek-ai/cordis' {
@@ -39,14 +40,7 @@ export interface Config {
 export declare const name = "superpowers";
 export declare const inject: readonly ["skills"];
 /**
- * 从宿主 settings 服务读出界面语言偏好。
- *
- * settings 服务不在本插件 inject 列表：headless/CLI 组合里它永不存在，
- * 若写进 inject 会让插件永远 PENDING、连技能都不再提供。改用 ctx.get()
- * 的可选读取（cordis 的 get 对缺失服务返回 undefined，不抛错）。
- *
- * 返回 undefined 的三种情形都与「有服务但崩了」不同，因此不在这里吞日志：
- * 服务缺失、preference 未设置、preference 值非法。
+ * 从宿主 settings 服务读出界面语言偏好；行为与原纯函数契约保持不变。
  */
 export declare function hostLanguageFrom(ctx: {
     get?: (name: string) => unknown;

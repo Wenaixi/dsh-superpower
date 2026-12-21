@@ -114,8 +114,8 @@ test('TC-R02: 字典值脏类型提取与假值过滤', () => {
   assert.equal(clean['systematic-debugging'], true, '必须从 "on" 提取 true')
   assert.equal(clean['test-driven-development'], true, '必须从 "disabled" 提取 true')
 
-  // 假值不得被提取为 true
-  assert.equal(clean['using-superpowers'], undefined)
+  // 显式 false 是「启用覆盖」，必须保留为 false；其余假值不得被提取
+  assert.equal(clean['using-superpowers'], false, '显式 false 作为启用覆盖保留')
   assert.equal(clean['using-git-worktrees'], undefined)
   assert.equal(clean['receiving-code-review'], undefined)
   assert.equal(clean['requesting-code-review'], undefined)
@@ -252,4 +252,13 @@ test('TC-R08: Cordis 真实宿主 Loader 防崩断言与纯净自愈', async () 
   // 核心断言：废弃旧表中的 writing-plans 绝不生效，依然保持全开
   const writing = candidates.find((c) => c.name === 'writing-plans')
   assert.equal(writing.invocation.modelInvocable, true, '废弃旧表项绝不生效，保持全开')
+})
+
+test('TC-R09: 顶层 volatile 解包为 null 时容灾函数绝不抛出', () => {
+  const config = { get: () => null }
+  assert.doesNotThrow(() => extractCleanSwitches(config), 'extractCleanSwitches 不得抛出')
+  assert.doesNotThrow(() => readSwitches(config), 'readSwitches 不得抛出')
+  assert.doesNotThrow(() => isConfigCorrupted(config), 'isConfigCorrupted 不得抛出')
+  assert.deepEqual(extractCleanSwitches(config), { disabled: {}, language: undefined })
+  assert.equal(isConfigCorrupted(config), true, 'null 解包应被标记为损坏')
 })

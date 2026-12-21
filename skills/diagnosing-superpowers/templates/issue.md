@@ -4,6 +4,10 @@ Title: <skill or symptom>: <one-line observable> (<harness>)
 
 ## Environment (required)
 
+Every value in this table is scrubbed per `references/redaction-policy.md`
+(home paths become `~`, secrets `<SECRET-n>`, private repos `<REPO-n>`)
+before the issue text is shown.
+
 | Field | Value | Provenance / supporting evidence |
 |-------|-------|-------------------------------|
 | Superpowers version | <version> (<sha or "not a checkout">) | <historical evidence / unverified snapshot / current observation / unknown>; <location> |
@@ -23,12 +27,13 @@ involvement is below; it does not establish cause.
 ## What happened?
 
 <Problem statement, then the triage verdict, with `path:line` citations
-rewritten as `transcript line <n>`.>
+rewritten as `transcript line <n>`; both scrubbed per
+references/redaction-policy.md.>
 
 ## Steps to reproduce
 
-1. <first human prompt, scrubbed>
-2. <the turns leading to the problem, one line each>
+1. <first human prompt, scrubbed per references/redaction-policy.md>
+2. <the turns leading to the problem, one line each, scrubbed>
 3. <the observable>
 
 ## Expected behavior

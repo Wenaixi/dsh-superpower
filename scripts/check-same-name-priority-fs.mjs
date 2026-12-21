@@ -29,13 +29,13 @@ async function findFilesystemModule() {
     // profile 布局：pnpm isolated 下这里是符号链接，import 可正常解析
     join(homedir(), '.dsh/profiles/web', rel),
     join(homedir(), '.dsh/profiles/default', rel),
-    // pnpm isolated 真实目录：符号链接缺失时按包名目录匹配
-    join(homedir(), '.dsh/profiles/web/node_modules/.pnpm/@deepseek-ai+dsh-skill-filesystem@0.2.0-rc.2/node_modules/@deepseek-ai/dsh-skill-filesystem/lib/index.js'),
     // 全局 dsh 本体自带
     join(homedir(), 'AppData/Roaming/npm/node_modules/@deepseek-ai/dsh', rel),
     join(homedir(), '.nvm/versions/node', '*/lib/node_modules/@deepseek-ai/dsh', rel),
   ]
-  // pnpm isolated 下包目录名带 peer 后缀，用通配扫描兜底
+  // pnpm isolated 下包目录名带版本号与 peer 后缀，只能通配扫描，禁止钉死版本：
+  // 钉死的版本目录在宿主升级后必然不存在，还会让错误提示引用过时版本、误导排查。
+  const pnpmMatches = []
   try {
     const { readdir } = await import('node:fs/promises')
     for (const profile of ['web', 'default']) {
@@ -43,6 +43,7 @@ async function findFilesystemModule() {
       const entries = await readdir(pnpmDir).catch(() => [])
       for (const e of entries) {
         if (e.startsWith('@deepseek-ai+dsh-skill-filesystem@')) {
+          pnpmMatches.push(e)
           candidates.push(join(pnpmDir, e, 'node_modules/@deepseek-ai/dsh-skill-filesystem/lib/index.js'))
         }
       }
@@ -57,6 +58,7 @@ async function findFilesystemModule() {
   throw new Error(
     `未找到 @deepseek-ai/dsh-skill-filesystem，已尝试：\n` +
       candidates.map((c) => `  - ${c}`).join('\n') +
+      (pnpmMatches.length > 0 ? `\n在 pnpm store 里扫描到的目录：${pnpmMatches.join(', ')}` : '') +
       `\n提示：若 dsh 通过 npm 全局安装，该包在其自带依赖树中；` +
       `也可先运行 \`npm i -g @deepseek-ai/dsh\`，或用桩对照脚本 ` +
       `\`node scripts/check-same-name-priority.mjs\` 完成等价验证。`,

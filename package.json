@@ -1,12 +1,13 @@
 {
   "name": "@wenaixi/dsh-superpower",
-  "version": "8.1.9",
+  "version": "8.1.10",
   "description": "DeepSeek Harness plugin: 15 obra/superpowers engineering skills, bilingual descriptions, per-skill toggles | DeepSeek Harness 插件：15 个 obra/superpowers 工程纪律技能，技能描述中英双语自由切换，每一个技能本身自由开关",
   "type": "module",
   "main": "lib/superpowers.js",
   "types": "lib/superpowers.d.ts",
   "files": [
     "lib/",
+    "src/",
     "skills/",
     "locale/",
     "icon.png",
@@ -23,11 +24,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-client.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/*.test.mjs",
-    "lint": "eslint src --ext .ts 2>&1 || echo \"(no eslint config — skipped)\"",
-    "prepare": "npm run build",
+    "test": "npm run build && node --test scripts/*.test.mjs",
+    "test:unit": "node --test scripts/*.test.mjs",
     "prepack": "npm run build",
-    "verify": "npm test && node scripts/verify.mjs && node scripts/check-skill-switches.mjs && node scripts/check-same-name-priority.mjs"
+    "verify": "npm test && node scripts/verify.mjs && node scripts/check-skill-switches.mjs && node scripts/check-same-name-priority.mjs && node scripts/verify-session-catalog-update.mjs"
   },
   "dsh": {
     "bundle": {
@@ -54,10 +54,13 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.1",
     "@deepseek-ai/cosmokit": "~1.10.0",
     "@deepseek-ai/dsh-skill": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tool-skill": "0.3.0-rc.4",
     "@deepseek-ai/schemastery": "3.20.1",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
+    "semver": "^7.8.6",
     "typescript": "^5.6.0"
   },
   "license": "MIT",
@@ -78,7 +81,7 @@
     "methodology"
   ],
   "engines": {
-    "node": ">=20",
+    "node": "^24.22.3 || >=26.13.1",
     "dsh": ">=0.3.0-0 <=0.3.99"
   },
   "exports": {

@@ -75,7 +75,7 @@ export function extractCleanLanguage(value: unknown): 'zh' | 'en' | undefined {
  * 容灾清洗并提取禁言字典。
  * 1. 过滤原型污染（__proto__, constructor）与未知非法键；
  * 2. 宽容识别非标真值（true, "true", 1, "1", "yes", "on", "disabled"）；
- * 3. 忽略假值（false, "false", 0, "no", "off" 等）。
+ * 3. 显式 false 保留为「启用覆盖」；其余假值（"false", 0, "no", "off" 等）忽略。
  */
 export function extractCleanDisabled(value: unknown): Record<string, boolean> {
   const unwrapped = unwrapValue(value)
@@ -96,6 +96,9 @@ export function extractCleanDisabled(value: unknown): Record<string, boolean> {
       val === 'disabled'
     ) {
       clean[key] = true
+    } else if (val === false) {
+      // 显式 false 是「启用覆盖」：压住继承层的禁用默认值，不是脏值
+      clean[key] = false
     }
   }
   return clean
@@ -107,7 +110,7 @@ export function extractCleanDisabled(value: unknown): Record<string, boolean> {
 export function isConfigCorrupted(config: unknown): boolean {
   if (config === null || config === undefined) return false
   const source = unwrapValue(config)
-  if (typeof source !== 'object' || Array.isArray(source)) return true
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) return true
 
   const record = source as Record<string, unknown>
   const rawDisabled = unwrapValue(record['disabled'])
@@ -115,7 +118,7 @@ export function isConfigCorrupted(config: unknown): boolean {
     if (typeof rawDisabled !== 'object' || Array.isArray(rawDisabled)) return true
     for (const [k, v] of Object.entries(rawDisabled as Record<string, unknown>)) {
       if (!KNOWN_SKILLS.has(k)) return true
-      if (v !== true) return true // 包含非标准布尔值（如字符串或数字），或者包含 false 残留
+      if (v !== true && v !== false) return true // 只接受标准布尔值；false 是启用覆盖
     }
   }
 
@@ -137,7 +140,7 @@ export function extractCleanSwitches(config: unknown): SkillSwitches {
     return { disabled: {}, language: undefined }
   }
   const source = unwrapValue(config)
-  if (typeof source !== 'object' || Array.isArray(source)) {
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) {
     return { disabled: {}, language: undefined }
   }
 
@@ -288,6 +291,15 @@ export const SkillSwitches = {
         throw new Error('发生原型污染')
       }
       if (clean['brainstorming'] !== true) throw new Error('合法技能丢失')
+    })
+
+    await run('容灾自愈：顶层 volatile 解包为 null 时安全回退', () => {
+      // null 解包曾穿透 typeof 守卫并在解引用时抛 TypeError，违背「绝不抛出」契约
+      const config = { get: () => null }
+      const out = readSwitches(config)
+      if (Object.keys(out.disabled).length !== 0) throw new Error('null 解包未回退为空字典')
+      if (out.language !== undefined) throw new Error('null 解包未回退为 undefined 语言')
+      if (isConfigCorrupted(config) !== true) throw new Error('null 解包未被标记为损坏')
     })
 
     await run('损坏感知：精准判定配置是否需要自愈', () => {

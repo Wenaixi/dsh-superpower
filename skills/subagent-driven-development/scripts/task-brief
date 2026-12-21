@@ -16,6 +16,9 @@ fi
 
 plan=$1
 n=$2
+# 任务号来自计划文本，会拼进 brief 路径与 awk 匹配式：只接受纯数字，
+# 否则 ../ 之类的写法能把写入引到工作区之外。
+[[ $n =~ ^[0-9]+$ ]] || { echo "bad task number: $n" >&2; exit 2; }
 [ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
 
 if [ $# -eq 3 ]; then

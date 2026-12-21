@@ -1,5 +1,11 @@
 # GitHub issues
 
+Default to this repository, `Wenaixi/dsh-superpower`, because that is where
+this DSH port is maintained and where its skills ship. Report to
+`obra/superpowers` only when you have confirmed the defect is in the upstream
+skill text itself (the same wording exists upstream and is not a port change);
+in that case swap the repo below and say why in the issue.
+
 Use `gh` when it is installed and authenticated; it handles auth, rate
 limits, and JSON. Fall back to the public API with curl, then to a URL
 your partner opens.
@@ -7,7 +13,7 @@ your partner opens.
 ## Search
 
 ```bash
-gh search issues --repo obra/superpowers --limit 10 "<terms>" \
+gh search issues --repo Wenaixi/dsh-superpower --limit 10 "<terms>" \
   --json number,state,title --jq '.[] | "\(.number)\t\(.state)\t\(.title)"'
 ```
 
@@ -15,19 +21,19 @@ Without `gh` (unauthenticated, 10 requests a minute):
 
 ```bash
 curl -s -H "Accept: application/vnd.github+json" \
-  "https://api.github.com/search/issues?q=repo:obra/superpowers+is:issue+<url-encoded terms>&per_page=10" \
+  "https://api.github.com/search/issues?q=repo:Wenaixi/dsh-superpower+is:issue+<url-encoded terms>&per_page=10" \
   | jq -r '.items[] | "\(.number)\t\(.state)\t\(.title)"'
 ```
 
-Without curl, hand over `https://github.com/obra/superpowers/issues?q=<terms>`.
+Without curl, hand over `https://github.com/Wenaixi/dsh-superpower/issues?q=<terms>`.
 
 ## File
 
-Write the filled `templates/issue.md` to the workspace and show the exact
-text. After approval:
+Write the filled and scrubbed `templates/issue.md` to the workspace and show
+the exact text. After approval:
 
 ```bash
-gh issue create --repo obra/superpowers --title "<title>" --body-file <path> \
+gh issue create --repo Wenaixi/dsh-superpower --title "<title>" --body-file <path> \
   --label bug --label automated-issue-report
 ```
 
@@ -40,7 +46,7 @@ Without `gh`, hand over a prefilled link on the `diagnosis_report.md`
 template, which applies both labels for any reporter:
 
 ```
-https://github.com/obra/superpowers/issues/new?template=diagnosis_report.md&title=<url-encoded title>&body=<url-encoded body>
+https://github.com/Wenaixi/dsh-superpower/issues/new?template=diagnosis_report.md&title=<url-encoded title>&body=<url-encoded body>
 ```
 
 GitHub rejects URLs over about 8,000 characters; past that, send the link

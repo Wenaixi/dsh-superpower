@@ -72,7 +72,7 @@ if (report.total !== EXPECTED_SKILL_COUNT) {
 const contract = new SkillContractChecker(root)
 
 // 契约守卫真实可失败自检（证明规则不是假绿）
-contract.assertGuardCanFail()
+await contract.assertGuardCanFail()
 
 // (2.1) 相对引用死链检查
 console.log('[verify] relative-reference check')
@@ -95,9 +95,10 @@ for (const { file, ref } of missingRefs) {
   console.error(`[verify] MISSING REF ${file}: ${ref}`)
   ok = false
 }
-console.log(`[verify] unreferenced files: ${orphanFiles.length} WARN`)
+console.log(`[verify] unreferenced files: ${orphanFiles.length}`)
 for (const o of orphanFiles) {
-  console.log(`[verify] WARN unreferenced ${o}`)
+  console.error(`[verify] FAIL unreferenced ${o}`)
+  ok = false
 }
 console.log('')
 
@@ -151,6 +152,15 @@ for (const bi of bilingualIssues) {
 }
 console.log('[verify] bilingual-pairing check ' + (bilingualIssues.length === 0 ? 'PASS' : 'FAIL: ' + bilingualIssues.length + ' issue(s)') + '\n')
 if (bilingualIssues.length > 0) ok = false
+
+// (2.48) 诊断工作区隐私契约：未脱敏会话材料必须是 0700 目录 / 0600 文件，并给出清理指引
+console.log('[verify] diagnosing-workspace check')
+const workspaceIssues = await contract.checkDiagnosingWorkspaceHygiene()
+for (const wi of workspaceIssues) {
+  console.error('[verify] DIAGNOSING WORKSPACE ' + wi)
+}
+console.log('[verify] diagnosing-workspace check ' + (workspaceIssues.length === 0 ? 'PASS' : 'FAIL: ' + workspaceIssues.length + ' issue(s)') + '\n')
+if (workspaceIssues.length > 0) ok = false
 
 // (2.5) 客户端半侧产物形态与命名空间一致性（语法、CJS factory、patch id 对齐）
 console.log('[verify] client-artifact check')
@@ -233,6 +243,10 @@ if (missingInKnown.length === 0 && extraInKnown.length === 0) {
 console.log('[verify] emoji/symbol check')
 const symbolViolations = await contract.checkSymbols([
   'skills',
+  'src',
+  'scripts',
+  'locale',
+  'package.json',
   'README.md',
   'CONTRIBUTING.md',
   'CHANGELOG.md',

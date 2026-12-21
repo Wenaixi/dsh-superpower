@@ -30,6 +30,7 @@ yarn-error.log*
 
 # DSH 本地状态（profile 污染勿提交）
 .dsh/
+.cordis/
 .superpowers/
 .worktrees/
 .private-journal/
@@ -47,6 +48,10 @@ junit.xml
 tmp/
 temp/
 .cache/
+
+# Python 字节码缓存（scripts/browser 下的验收脚本）
+__pycache__/
+*.pyc
 
 # 浏览器验证产物（截图与本地产出，不入库）
 .verify-shots/

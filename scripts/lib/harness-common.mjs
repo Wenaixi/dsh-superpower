@@ -75,9 +75,16 @@ export async function assertPriorityArbitration({
     )
     check(
       state,
-      `[${suiteTitle}] 正序注册: 技能总数 >= ${totalExpectedSkills}`,
-      candidates.length >= totalExpectedSkills,
-      true
+      `[${suiteTitle}] 正序注册: 技能总数 === ${totalExpectedSkills}`,
+      candidates.length,
+      totalExpectedSkills
+    )
+    // 同名去重后应当一个名字一条：重复条目会让上面的总数看起来正常，却是坏注册表。
+    check(
+      state,
+      `[${suiteTitle}] 正序注册: 技能名无重复`,
+      new Set(candidates.map((candidate) => candidate.name)).size,
+      candidates.length
     )
   }
 

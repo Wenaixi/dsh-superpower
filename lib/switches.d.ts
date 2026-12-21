@@ -36,7 +36,7 @@ export declare function extractCleanLanguage(value: unknown): 'zh' | 'en' | unde
  * 容灾清洗并提取禁言字典。
  * 1. 过滤原型污染（__proto__, constructor）与未知非法键；
  * 2. 宽容识别非标真值（true, "true", 1, "1", "yes", "on", "disabled"）；
- * 3. 忽略假值（false, "false", 0, "no", "off" 等）。
+ * 3. 显式 false 保留为「启用覆盖」；其余假值（"false", 0, "no", "off" 等）忽略。
  */
 export declare function extractCleanDisabled(value: unknown): Record<string, boolean>;
 /**

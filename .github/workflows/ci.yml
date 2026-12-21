@@ -9,24 +9,38 @@ on:
   pull_request:
     branches: [main]
 
+# PR 代码会在 runner 上执行仓库自带脚本与测试，默认 GITHUB_TOKEN 权限可能过大；
+# 这里显式收窄为只读。release.yml 发布 Release 时才需要 contents: write。
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
-          version: 9
+          version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
+
+      # lib/ 已入库（GitHub 直装免构建），而 verify 里的 npm test 会再次构建：
+      # 必须先 pnpm build 再 git diff -- lib：对比的是重建产物与已提交产物；
+      # 放在 build 之前比较的是同一份已提交内容，恒为空。
+      # 且必须保持在 pnpm verify（内部会再次构建）之前，否则测试内的重建会掩盖漂移。
+      # git add --intent-to-add 让未跟踪的新产物也进入 diff，否则新增模块漏提交 lib 时门禁看不见。
+      - name: 校验已提交的 lib/ 与 src/ 一致
+        run: git add --intent-to-add lib && git diff --exit-code --ignore-cr-at-eol -- lib
+
       # verify = pnpm test && verify.mjs && check-skill-switches.mjs && check-same-name-priority.mjs。
       # 早先这里只跑 verify.mjs 这一段，于是配置自愈 TC-R01..R08、客户端状态机
       # TC-01..TC-10、技能开关端到端实测全都不在 CI 覆盖内——CI 绿的原因不是
@@ -38,3 +52,14 @@ jobs:
 
       # 打包自检：产物体积与内容（pack-manifest.test 已断言 README 链接目标必须进包）
       - run: npm pack --dry-run
+
+      # 双包名变体自检：release.yml 才真正发布变体，但变体的漂移点
+      # （占位符替换、patch 名改写、files 白名单）必须每次 CI 都演练，
+      # 否则要等主包已经发布后才在变体上失败，形成半发布。
+      # check-variant-tarball 断言 tarball 内 package.json name、
+      # cordis.patch.yml 的 name（id 必须保持稳定值）、loader id 与 PACKAGE_NAME。
+      - name: 双包名变体打包自检
+        run: |
+          set -euo pipefail
+          TGZ=$(node scripts/pack-variant.mjs dsh-superpower | tail -1)
+          node scripts/check-variant-tarball.mjs "$TGZ" dsh-superpower

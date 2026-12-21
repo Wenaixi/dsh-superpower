@@ -16,13 +16,18 @@ fi
 
 plan=$1
 n=$2
+# 任务号来自计划文本，会拼进日志与 ledger 路径：只接受纯数字，
+# 否则 ../ 之类的写法能把写入引到工作区之外。
+[[ $n =~ ^[0-9]+$ ]] || { echo "bad task number: $n" >&2; exit 2; }
 base=$3
 shift 4
 sdd="$(cd "$(dirname "$0")/../../subagent-driven-development/scripts" && pwd)"
 
 git rev-parse --verify --quiet "$base" >/dev/null || { echo "bad BASE: $base" >&2; exit 2; }
 
-dir=$("$sdd/sdd-workspace" "$plan")
+# Invoke via bash rather than direct exec: bundled scripts are committed 100644
+# and extractors may strip Unix exec bits (#2040), so execve would fail EACCES.
+dir=$("${BASH:-bash}" "$sdd/sdd-workspace" "$plan")
 log="$dir/task-${n}-tests.log"
 ledger="$dir/progress.md"
 
@@ -45,7 +50,10 @@ if [ "$rc" -ne 0 ]; then
   exit "$rc"
 fi
 
-last=$(grep -v '^[[:space:]]*$' "$log" | tail -n 1)
+# 空日志时 grep 退出 1，set -e/pipefail 会在这里中止，ledger 永远写不进去。
+# 命令已成功，摘要缺失只是展示问题：兜底为占位符，任务照常记录。
+last=$(grep -v '^[[:space:]]*$' "$log" | tail -n 1 || true)
+[ -n "$last" ] || last='(no output)'
 [ -f "$ledger" ] || printf '# SDD ledger — plan: %s\n' "$plan" > "$ledger"
 line="Task $n: complete (commits $(git rev-parse --short=7 "$base")..$(git rev-parse --short=7 HEAD), tests: $cmd → $last)"
 printf '%s\n' "$line" >> "$ledger"
