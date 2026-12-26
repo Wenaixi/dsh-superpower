@@ -28,6 +28,12 @@
   `hasLayers` 回退，覆盖判定与修复操作直接按新版 `ConfigFormSnapshot` 契约读取 `snap.user` / `snap.base`；
   客户端与配置韧性测试桩同步补全层字段。
 
+### Fixed
+
+- **取消后的扫描不再发起额外文档读取尝试**：`SkillCatalog` 在 `stat`、目录枚举、`SkillDocument.fromFile` 等可取消的 `await` 之后统一复核 `AbortSignal`。
+  修复文件 `stat` 与插件卸载 `abort` 恰好同时完成时，已取消的 `#scanInternal` 仍调用一次 `SkillDocument.fromFile` 的竞态
+  （`scripts/catalog-concurrency.test.mjs` #14 在 CI Linux 负载下暴露）。
+
 ## [8.1.10] - 2026-12-22
 
 ### Added

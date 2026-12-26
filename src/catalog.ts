@@ -99,6 +99,8 @@ export async function collectDirEntries(
     signal?.throwIfAborted()
     entries.push(entry)
   }
+  // 迭代结束与 abort 同时发生时，最后一个 await 仍可能正常兑现。
+  signal?.throwIfAborted()
   return entries
 }
 
@@ -298,16 +300,20 @@ export class SkillCatalog {
         // 其它读盘故障（EACCES/EIO…）判「已变化」，交给扫描重试并记录。
         return true
       }
+      // stat 可能已完成而 abort 同时发生：继续使用结果前必须复核取消。
+      signal?.throwIfAborted()
       // 上一轮缺失、这一轮 stat 成功：目录重新出现，必须重扫。
       if (previous.rootMissing) return true
       if (dirStat.mtimeMs !== previous.dirMtimeMs) return true
 
       const dirents = await this.#readRootEntries(signal)
+      signal?.throwIfAborted()
       const dirs: string[] = []
       for (const entry of dirents) {
         signal?.throwIfAborted()
         if (entry.name.startsWith('.')) continue
         const kind = await this.#classifyRootEntry(entry, signal)
+        signal?.throwIfAborted()
         // 目标暂时读不到时判「已变化」：交给扫描记录 loadErrors 并重试，
         // 不能按「不存在」静默跳过，否则技能会无声消失。
         if (kind.kind === 'error') return true
@@ -319,6 +325,7 @@ export class SkillCatalog {
       for (const [name, mtimeMs, size] of previous.skillMdStats) {
         signal?.throwIfAborted()
         const current = await this.#statOrNull(join(this.skillDir, name, 'SKILL.md'), signal)
+        signal?.throwIfAborted()
         // mtime 与 size 都要比：只看时间会漏掉「时间戳被保留或粒度粗」的真实变更
         if ((current?.mtimeMs ?? null) !== mtimeMs || (current?.size ?? null) !== size) return true
       }
@@ -364,6 +371,7 @@ export class SkillCatalog {
     const target = join(this.skillDir, entry.name)
     try {
       const st = await stat(target, { signal } as AbortableStatOptions)
+      signal?.throwIfAborted()
       return st.isDirectory() ? { kind: 'include' } : { kind: 'skip' }
     } catch (err: unknown) {
       if (signal?.aborted || (err as DOMException)?.name === 'AbortError') throw err
@@ -423,6 +431,7 @@ export class SkillCatalog {
       }
       throw err
     }
+    signal?.throwIfAborted()
 
     let dirents: import('node:fs').Dirent[]
     try {
@@ -436,6 +445,7 @@ export class SkillCatalog {
       }
       throw err
     }
+    signal?.throwIfAborted()
 
     // 重置内存临时状态
     this.entriesByName.clear()
@@ -449,6 +459,7 @@ export class SkillCatalog {
       signal?.throwIfAborted()
       if (entry.name.startsWith('.')) continue
       const kind = await this.#classifyRootEntry(entry, signal)
+      signal?.throwIfAborted()
       if (kind.kind === 'include') sorted.push(entry)
       else if (kind.kind === 'error') {
         logger?.warn(`[SkillCatalog] stat failed for ${kind.path}: ${kind.error}`)
@@ -489,6 +500,11 @@ export class SkillCatalog {
         skillMdStats.set(entry.name, { mtimeMs: -1, size: -1 })
         continue
       }
+
+      // 关键窗口：stat 已成功返回而 abort 同时发生。await 后不复核取消就会
+      // 在已取消的扫描里再调一次 SkillDocument.fromFile（虽然真实实现会因其
+      // 内部 throwIfAborted 立即拒绝，但「取消后不再开始新读取」的契约已破）。
+      signal?.throwIfAborted()
 
       let doc: SkillDocument
       try {
@@ -534,6 +550,7 @@ export class SkillCatalog {
 
       this.entriesByName.set(doc.name, catalogEntry)
     }
+    signal?.throwIfAborted()
 
     // 指纹在 scan 末尾一次性写入：中途 abort 抛出即不写，状态仍为上一轮的完整指纹，
     // 下一轮 listCandidates 因 cachedCandidates === null 短路全量重扫自愈。
@@ -643,6 +660,7 @@ export class SkillCatalog {
       options?.logger?.warn(`[SkillCatalog] get ${candidate.name}: read failed (${code ?? String(err)})`)
       return undefined
     }
+    signal?.throwIfAborted()
 
     if (doc.name !== candidate.name) {
       options?.logger?.warn(`[SkillCatalog] get ${candidate.name}: name drift "${doc.name}" != "${candidate.name}"`)
