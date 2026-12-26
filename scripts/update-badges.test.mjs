@@ -43,9 +43,9 @@ test('badgeText 是 engines.dsh 到徽章文本的唯一推导：各形态逐条
   }
 })
 
-test('当前 package.json 的 engines.dsh 推导为 0.3.x', () => {
+test('当前 package.json 的 engines.dsh 推导为 0.4.x', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  assert.equal(badgeText(pkg.engines.dsh), '0.3.x')
+  assert.equal(badgeText(pkg.engines.dsh), '0.4.x')
 })
 
 test('Markdown 与 HTML 两种形态的 DSH 徽章都能被数到', () => {

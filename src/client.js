@@ -395,31 +395,24 @@ window.__ModuleLoader__.load({
         /* 合并值（默认值 → 继承层 → 用户层）决定实际生效的语言，技能描述按它取词。 */
         var language = readLanguage(value);
         /* 覆盖判定必须只看用户层：ConfigFormSnapshot 契约规定 user 层字段「存在」才算
-           覆盖，用合并值推导会把继承层的语言误报成本层配置。老形状快照没有分层时
-           退回合并值，保持原有行为。
+           覆盖，用合并值推导会把继承层的语言误报成本层配置。
            键存在即覆盖，null 也算：宿主 mergeLayers 里 null 会整体替换继承值，
            此时生效语言是「跟随宿主」，不是继承层那个值。 */
-        var hasLayers = 'user' in snap || 'base' in snap;
-        var userHasLanguage = hasLayers && Object.hasOwn(snap.user ?? {}, LANGUAGE_FIELD);
-        var userLangRaw = hasLayers && snap.user && typeof snap.user === 'object' ? snap.user[LANGUAGE_FIELD] : undefined;
+        var userHasLanguage = Object.hasOwn(snap.user ?? {}, LANGUAGE_FIELD);
+        var userLangRaw = snap.user && typeof snap.user === 'object' ? snap.user[LANGUAGE_FIELD] : undefined;
         /* 用户层只有有效语言值或显式 null 才算「已配置」；非标脏码（如 'fr'/'auto'）按无效处理，
            与实际生效的「跟随宿主」一致，并保留 corrupted/修复入口。 */
-        var langConfigured = hasLayers
-          ? (userHasLanguage && (readLanguage(snap.user) !== undefined || userLangRaw === null))
-          : language !== undefined;
-        var langValue = hasLayers
-          ? (readLanguage(snap.user) || 'auto')
-          : (language !== undefined ? language : 'auto');
+        var langConfigured = userHasLanguage && (readLanguage(snap.user) !== undefined || userLangRaw === null);
+        var langValue = readLanguage(snap.user) || 'auto';
         /* 继承层语言单独暴露为「部署默认」：只有用户层没有该键时它才是实际生效值。
            宿主 mutate 会把「unset 且继承层有值」的路径改写成 set 继承值，所以继承层
            有语言时「跟随宿主」无法真正表达，只能禁用并说明，避免选自动反而写死。 */
-        var langBase = hasLayers && !userHasLanguage ? readLanguage(snap.base) : undefined;
-        var langAutoLocked = hasLayers && !userHasLanguage && readLanguage(snap.base) !== undefined;
+        var langBase = !userHasLanguage ? readLanguage(snap.base) : undefined;
+        var langAutoLocked = !userHasLanguage && readLanguage(snap.base) !== undefined;
         /* 修复只能写用户层（ConfigForm.mutate 只改用户覆盖），所以「可修复的损坏」
-           必须以 snap.user 判定；继承层（snap.base）的脏值改不动，单独标记为不可修复。
-           老形状快照（测试桩或旧宿主）没有这两个字段时，回退到合并值判定。 */
-        var corrupted = hasLayers ? isLayerCorrupted(snap.user) : isConfigCorrupted(value);
-        var unfixable = hasLayers ? isLayerCorrupted(snap.base) : false;
+           必须以 snap.user 判定；继承层（snap.base）的脏值改不动，单独标记为不可修复。 */
+        var corrupted = isLayerCorrupted(snap.user);
+        var unfixable = isLayerCorrupted(snap.base);
 
         this._cachedSnapshot = {
           status: snap.status || 'ready',
@@ -447,9 +440,8 @@ window.__ModuleLoader__.load({
           ? this.scope.getSnapshot()
           : {};
         /* 修复只能写用户层：读 snap.user 而不是合并后的 value，
-           否则继承层的禁用项会被 unset 成「把继承值抄进用户层」。
-           老形状快照没有 user 字段时回退到 value，保持原有可修复能力。 */
-        var rawValue = (scopeSnap && 'user' in scopeSnap ? scopeSnap.user : scopeSnap && scopeSnap.value) || {};
+           否则继承层的禁用项会被 unset 成「把继承值抄进用户层」。 */
+        var rawValue = (scopeSnap && scopeSnap.user) || {};
         /* 继承层的禁用值决定 unset 的后果：宿主对 unset 会把继承值改写成 set 继承值
            （settings 的 mutate）。先按与提取器同源的规则清洗，非标真值也算禁用。 */
         var baseDisabled = extractCleanDisabled(

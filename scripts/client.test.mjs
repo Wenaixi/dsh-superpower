@@ -169,6 +169,9 @@ function createMockConfigForm(initialValue = {}, options = {}) {
       status,
       writable,
       value: structuredClone(value),
+      // 新契约的 ConfigFormSnapshot 必有 base/user 两层；该桩无继承层，用户层即合并值
+      base: {},
+      user: structuredClone(value),
     }),
     subscribe: (listener) => {
       listeners.add(listener)
@@ -548,7 +551,7 @@ test('TC-13: dispose 后的守卫读模型自身状态，不依赖 scope 的私�
   let value = { disabled: { 'not-a-skill': true } }
   const ops = []
   const publicForm = {
-    getSnapshot: () => ({ status: 'ready', writable: true, value: structuredClone(value) }),
+    getSnapshot: () => ({ status: 'ready', writable: true, value: structuredClone(value), base: {}, user: structuredClone(value) }),
     subscribe: () => () => {},
     mutate: async (batch) => {
       ops.push(structuredClone(batch))

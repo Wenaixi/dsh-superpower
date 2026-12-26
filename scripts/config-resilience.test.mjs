@@ -51,7 +51,7 @@ function createMockConfigForm(initialValue = {}, options = {}) {
 
   return {
     get disposed() { return disposed },
-    getSnapshot: () => ({ status, writable, value: structuredClone(value) }),
+    getSnapshot: () => ({ status, writable, value: structuredClone(value), base: {}, user: structuredClone(value) }),
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)

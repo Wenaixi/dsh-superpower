@@ -47,18 +47,18 @@
     "yaml": "^2.4.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/dsh-skill": ">=0.3.0-0",
-    "@deepseek-ai/schemastery": "^3.20.0",
+    "@deepseek-ai/cordis": "^4.2.2-alpha.4",
+    "@deepseek-ai/dsh-skill": ">=0.4.0-alpha.1 <=0.4.99",
+    "@deepseek-ai/schemastery": "^3.20.2-alpha.4",
     "react": "^19.3.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.1",
-    "@deepseek-ai/cordis-plugin-loader": "1.2.1",
-    "@deepseek-ai/cosmokit": "~1.10.0",
-    "@deepseek-ai/dsh-skill": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-tool-skill": "0.3.0-rc.4",
-    "@deepseek-ai/schemastery": "3.20.1",
+    "@deepseek-ai/cordis": "4.2.2-alpha.4",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.2-alpha.4",
+    "@deepseek-ai/cosmokit": "~1.10.2-alpha.4",
+    "@deepseek-ai/dsh-skill": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-tool-skill": "0.4.0-alpha.1",
+    "@deepseek-ai/schemastery": "3.20.2-alpha.4",
     "@types/node": "^24.0.0",
     "semver": "^7.8.6",
     "typescript": "^5.6.0"
@@ -82,7 +82,7 @@
   ],
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": ">=0.3.0-0 <=0.3.99"
+    "dsh": ">=0.4.0-alpha.1 <=0.4.99"
   },
   "exports": {
     ".": {

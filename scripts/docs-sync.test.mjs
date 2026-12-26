@@ -53,37 +53,32 @@ test('engines.dsh 在 package.json / README.md / README.zh.md / docs/compatibili
   }
 })
 
-test('engines.dsh 用 0.3.x 区间闭区间上界与 -0 下界，不接受宽松 <0.3.0 与 0.3.0 以下版本', () => {
+test('engines.dsh 用 0.4.x 闭区间上界与 0.4.0-alpha.1 下界，不再支持 0.3 线', () => {
   const declared = pkg.engines.dsh
   // 必须有闭区间上限（裸版本号与开区间 `<X` 都不合格）
-  assert.match(declared, /<=0\.3\.99/, 'engines.dsh 上界必须是 <=0.3.99: ' + declared)
-  // 下界必须是 >=0.3.0-0：字面 >=0.3.0 在宿主 includePrerelease 判定下会拒掉当前发布的 rc 线，
-  // -0 表示放行 0.3.0 整条预发布线（alpha/rc/正式版）但仍拒绝一切 0.3.0 以下版本
-  assert.match(declared, />=\s*0\.3\.0-0\b/, 'engines.dsh 下界必须是 >=0.3.0-0: ' + declared)
-  // 退回宽松无下界写法会放行 0.3.0 以下版本，这里直接拦下
+  assert.match(declared, /<=0\.4\.99/, 'engines.dsh 上界必须是 <=0.4.99: ' + declared)
+  // 下界必须是 >=0.4.0-alpha.1：字面 >=0.4.0 在宿主 includePrerelease 判定下会拒掉当前发布的 alpha.1，
+  // 带预发布后缀才能放行 0.4.0 整条预发布线（alpha/rc/正式版）
+  assert.match(declared, />=\s*0\.4\.0-alpha\.1\b/, 'engines.dsh 下界必须是 >=0.4.0-alpha.1: ' + declared)
+  // 旧 0.3 线支持已移除，不得再把 0.3 写回声明
   assert.doesNotMatch(
     declared,
-    /<\s*0\.4\.0\b(?!-)/,
-    'engines.dsh 退回 <0.4.0 会放行 0.4.0 线: ' + declared,
-  )
-  assert.doesNotMatch(
-    declared,
-    /0\.2\.2-rc|0\.2\.3-alpha/,
-    'engines.dsh 不得再声明 0.3.0 以下版本: ' + declared,
+    /0\.3\.\d/,
+    'engines.dsh 不得再声明旧 0.3 线: ' + declared,
   )
 })
 
 test('engines.dsh 精确语义：正向必收，反向必拒', () => {
   // 与宿主同款判定：semver.satisfies(..., { includePrerelease: true })。
-  // 正向：0.3.0 整条预发布线（alpha/rc）与正式版到 0.3.99
-  for (const v of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0', '0.3.99']) {
+  // 正向：0.4.0 整条预发布线（alpha/rc）与正式版到 0.4.99
+  for (const v of ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1', '0.4.0', '0.4.99']) {
     assert.ok(
       semver.satisfies(v, pkg.engines.dsh, { includePrerelease: true }),
       'engines.dsh 应当接受 ' + v + '（声明: ' + pkg.engines.dsh + '）',
     )
   }
-  // 反向：0.3.0 以下全部拒绝（-0 下界的意义），以及超过 0.3.99 的版本
-  for (const v of ['0.2.3-alpha.4', '0.2.2-rc.5', '0.2.2-rc.1', '0.3.100', '0.4.0']) {
+  // 反向：旧 0.3 线全部拒绝，低于 0.4.0-alpha.1 的预发布与超过 0.4.99 的版本也拒绝
+  for (const v of ['0.3.0-alpha.1', '0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.3.99', '0.4.0-0', '0.5.0-alpha.1', '0.5.0']) {
     assert.ok(
       !semver.satisfies(v, pkg.engines.dsh, { includePrerelease: true }),
       'engines.dsh 不应接受 ' + v + '（声明: ' + pkg.engines.dsh + '）',
@@ -93,12 +88,13 @@ test('engines.dsh 精确语义：正向必收，反向必拒', () => {
 
 test('区间同值必须按语义比较：复合区间与放宽下界都不等于声明', () => {
   /* 旧实现只取第一个 >= 与第一个 <=/<，其余子句被丢掉：
-     '>=0.3.0-0 <=0.3.99 || >=0.2.0' 会按主区间判定而全绿。
+     '>=0.4.0-alpha.1 <=0.4.99 || >=0.2.0' 会按主区间判定而全绿。
      semver.validRange 保留完整语义，这两个写法都必须判为不等。 */
   const declared = semver.validRange(pkg.engines.dsh)
   assert.ok(declared)
   assert.notEqual(semver.validRange(pkg.engines.dsh + ' || >=0.2.0'), declared, '|| 分支必须判为不同值')
-  assert.notEqual(semver.validRange('>=0.3.0 <=0.3.99'), declared, '放宽下界必须判为不同值')
+  assert.notEqual(semver.validRange('>=0.4.0 <=0.4.99'), declared, '放宽下界必须判为不同值')
+  assert.notEqual(semver.validRange('>=0.3.0-0 <=0.3.99'), declared, '旧 0.3 区间必须判为不同值')
 })
 
 test('verify 链路必须真的执行同名优先级实测脚本', () => {
@@ -109,13 +105,13 @@ test('verify 链路必须真的执行同名优先级实测脚本', () => {
   )
 })
 
-test('dsh-tools.md 以 0.3.0-rc.4 为核对基准，且不残留已退役的工具名', () => {
+test('dsh-tools.md 以 0.4.0-alpha.1 为核对基准，且不残留已退役的工具名', () => {
   const text = readFileSync(
     join(root, 'skills/using-superpowers/references/dsh-tools.md'),
     'utf8',
   )
-  assert.match(text, /0\.3\.0-rc\.4/, '页首必须记录核对版本 0.3.0-rc.4')
-  // 0.3.0 线仍然存在的工具名
+  assert.match(text, /0\.4\.0-alpha\.1/, '页首必须记录核对版本 0.4.0-alpha.1')
+  // 0.4.0 线仍然存在的工具名
   for (const name of [
     'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
     'enter_worktree', 'exit_worktree', 'cordis_inspect',
@@ -159,18 +155,18 @@ test('README 双语对包名事实表述一致：双包名同源同版本，只�
   assert.doesNotMatch(zh, /6\.3\.0-dsh\.6/, 'README.zh.md 仍把无 scope 包描述为停留在旧版本')
 })
 
-test('兼容性文档不把具体版本写成「当前已发布」，且 >=0.3.0 拒 rc 线的论据实测成立', () => {
+test('兼容性文档不把具体版本写成「当前已发布」，且 >=0.4.0 拒 alpha.1 的论据实测成立', () => {
   const text = readFileSync(join(root, 'docs/compatibility.md'), 'utf8')
   assert.doesNotMatch(
     text,
     /当前已发布的?\s*`?0\.\d+\.\d+/,
     'docs/compatibility.md 仍在用「当前已发布」描述某个具体版本',
   )
-  // 该段论据的核心：字面 >=0.3.0 在 includePrerelease 判定下也拒掉 0.3.0 的预发布版本
-  for (const v of ['0.3.0-rc.2', '0.3.0-rc.4']) {
-    assert.ok(!semver.satisfies(v, '>=0.3.0', { includePrerelease: true }), '>=0.3.0 应当拒掉 ' + v)
+  // 该段论据的核心：字面 >=0.4.0 在 includePrerelease 判定下也拒掉 0.4.0 的预发布版本
+  for (const v of ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1']) {
+    assert.ok(!semver.satisfies(v, '>=0.4.0', { includePrerelease: true }), '>=0.4.0 应当拒掉 ' + v)
   }
-  assert.ok(semver.satisfies('0.3.0', '>=0.3.0', { includePrerelease: true }), '>=0.3.0 应当接受正式版 0.3.0')
+  assert.ok(semver.satisfies('0.4.0', '>=0.4.0', { includePrerelease: true }), '>=0.4.0 应当接受正式版 0.4.0')
 })
 
 test('README 双语安装命令逐条对应：A / A2 / B 两版齐全', () => {
@@ -413,7 +409,7 @@ test('verify 链路执行会话目录更新探针且官方依赖已声明（C-F0
     /node scripts\/verify-session-catalog-update\.mjs/,
     'verify 链必须执行 verify-session-catalog-update.mjs',
   )
-  assert.equal(pkg.devDependencies?.['@deepseek-ai/dsh-tool-skill'], '0.3.0-rc.4')
+  assert.equal(pkg.devDependencies?.['@deepseek-ai/dsh-tool-skill'], '0.4.0-alpha.1')
   const src = readFileSync(join(root, 'scripts/verify-session-catalog-update.mjs'), 'utf8')
   assert.ok(!src.includes('process.exit(0)'), '探针不得再以 exit 0 软跳过')
   assert.ok(src.includes('process.exit(1)'), '缺模块/加载失败/fiber 未激活必须 exit(1)')
@@ -422,7 +418,7 @@ test('verify 链路执行会话目录更新探针且官方依赖已声明（C-F0
 })
 
 test('真实 Loader volatile 场景已声明官方依赖并诚实标注 handler 级覆盖（C-F08）', () => {
-  assert.equal(pkg.devDependencies?.['@deepseek-ai/cordis-plugin-loader'], '1.2.1')
+  assert.equal(pkg.devDependencies?.['@deepseek-ai/cordis-plugin-loader'], '1.2.2-alpha.4')
   const src = readFileSync(join(root, 'scripts/check-skill-switches.mjs'), 'utf8')
   assert.ok(src.includes('@deepseek-ai/cordis-plugin-loader'), 'check-skill-switches 必须尝试加载官方 Loader')
   assert.ok(src.includes('ctx.loader.create') || src.includes('loader.create'), '必须调用真实 Loader create')

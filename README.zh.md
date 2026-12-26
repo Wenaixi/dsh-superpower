@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-superpower?label=npm)](https://www.npmjs.com/package/@wenaixi/dsh-superpower)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.3.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-5FA04E)](https://nodejs.org)
 [![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
 
@@ -14,7 +14,7 @@
 
 ## 安装
 
-需要 dsh 本体（`>=0.3.0-0 <=0.3.99`，安装命令：`npm i -g @deepseek-ai/dsh`），Node 与 pnpm 的版本要求见上方徽章。下面用 `<profile>` 作为 profile 名占位，可换成 `web`、`tui`、`headless` 或 `$DSH_HOME/profiles` 下的自定义名。
+需要 dsh 本体（`>=0.4.0-alpha.1 <=0.4.99`，安装命令：`npm i -g @deepseek-ai/dsh`），Node 与 pnpm 的版本要求见上方徽章。下面用 `<profile>` 作为 profile 名占位，可换成 `web`、`tui`、`headless` 或 `$DSH_HOME/profiles` 下的自定义名。
 
 Windows 用户注意：`subagent-driven-development` 与 `executing-plans` 两个技能的辅助脚本（`sdd-workspace`、`task-brief`、`review-package`、`task-start`、`task-done`）是 bash 脚本，需要安装 Git Bash（或其它 POSIX shell）并保证 `bash` 在 `PATH` 里；否则 Windows 上的 DSH 会话只有 pwsh，第一次调用脚本就会失败。
 

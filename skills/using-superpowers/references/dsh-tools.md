@@ -1,8 +1,8 @@
 # DSH Tools Reference for Superpowers
 
 > Model-facing DSH tool reference, verified against the official DSH source checkout at
-> https://github.com/deepseek-ai/deepseek-harness, tag **`dsh-v0.3.0-rc.4`**:
-> **DSH 0.3.0-rc.4, cordis 4.2.1, schemastery 3.20.1, client React ^19.3.1**.
+> https://github.com/deepseek-ai/deepseek-harness, tag **`dsh-v0.4.0-alpha.1`**:
+> **DSH 0.4.0-alpha.1, cordis 4.2.2-alpha.4, schemastery 3.20.2-alpha.4, client React ^19.3.1**.
 > The tag's generated `docs/tool-catalog.md` is the authoritative name list; the package paths
 > below are each owning package's `repository.directory`.
 > Tool *availability* depends on assembly (bundle layers + preset + profile patch); this page lists
@@ -31,7 +31,7 @@ The left column is the generic action name Superpowers skills use; the right col
 
 ## Complete Tool Catalog
 
-The model-visible names contributed by the shipped tool packages at `dsh-v0.3.0-rc.4`, with the owning package and its repository path. Conditional entries name the assembly condition.
+The model-visible names contributed by the shipped tool packages at `dsh-v0.4.0-alpha.1`, with the owning package and its repository path. Conditional entries name the assembly condition.
 
 ```text
 run_code                       @deepseek-ai/dsh-tool-registry-ptc (packages/core/tool-registry-ptc; PTC presentation root)
@@ -76,7 +76,7 @@ read_page / x_search           third-party modsearch bridge (not part of the off
 
 ### Shipped Web/Desktop agent preset (standard)
 
-Derived from `packages/bundle/web-app/presets/standard.patch.yml` at `dsh-v0.3.0-rc.4` (a source read, not a runtime measurement). The standard preset mounts:
+Derived from `packages/bundle/web-app/presets/standard.patch.yml` at `dsh-v0.4.0-alpha.1` (a source read, not a runtime measurement). The standard preset mounts:
 
 ```text
 apply_patch        ask_user_question  cordis_inspect  create_goal  document_convert  document_recalculate
@@ -184,7 +184,7 @@ Model: Using brainstorming to clarify requirements
 
 ## Re-verification Notes (edit this page, not the runtime)
 
-- Every row above was read from `dsh-v0.3.0-rc.4` of the official checkout, primarily its generated
+- Every row above was read from `dsh-v0.4.0-alpha.1` of the official checkout, primarily its generated
   `docs/tool-catalog.md`, plus the preset and bundle patch files cited per section.
 - When a DSH upgrade changes a package, re-check that package's `lib/*.js` for the tool name, schema,
   and assembly condition before trusting this page; on conflict, update this page.

@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-superpower?label=npm)](https://www.npmjs.com/package/@wenaixi/dsh-superpower)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.3.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.x-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-5FA04E)](https://nodejs.org)
 [![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
 
@@ -14,7 +14,7 @@ A DSH port of [obra/superpowers](https://github.com/obra/superpowers). 15 skills
 
 ## Install
 
-Requires the dsh runtime in the range `>=0.3.0-0 <=0.3.99` (`0.3.99` is a deliberate upper-bound sentinel that keeps support inside the 0.3 line) (`npm i -g @deepseek-ai/dsh`); Node and pnpm floors are in the badges above.
+Requires the dsh runtime in the range `>=0.4.0-alpha.1 <=0.4.99` (`0.4.99` is a deliberate upper-bound sentinel that keeps support inside the 0.4 line) (`npm i -g @deepseek-ai/dsh`); Node and pnpm floors are in the badges above.
 
 On Windows, the `subagent-driven-development` and `executing-plans` skills need a POSIX shell: their helper scripts (`sdd-workspace`, `task-brief`, `review-package`, `task-start`, `task-done`) are bash scripts. Install Git Bash (or another POSIX shell) and make sure `bash` is on `PATH`; a DSH session on Windows otherwise only provides pwsh, and the first script call fails.
 
