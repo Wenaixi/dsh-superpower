@@ -4,6 +4,30 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+## [8.2.0] - 2026-12-26
+
+### Changed
+
+- **破坏性变更 — DSH 依赖与兼容区间对齐 0.4.0-alpha.1**：`engines.dsh` 由 `>=0.3.0-0 <=0.3.99` 收窄为
+  `>=0.4.0-alpha.1 <=0.4.99`，只支持 0.4.0 整条线（含当前 alpha 及其后的预发布与正式版），旧 0.3 线支持已移除；
+  peerDependencies 的 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` 对齐宿主随带的 `^4.2.2-alpha.4` /
+  `^3.20.2-alpha.4`，`@deepseek-ai/dsh-skill` 收窄为 `>=0.4.0-alpha.1 <=0.4.99`；React 19 运行时不改写。
+  devDependencies 升到 `@deepseek-ai/cordis@4.2.2-alpha.4`、`@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.4`、
+  `@deepseek-ai/cosmokit@~1.10.2-alpha.4`、`@deepseek-ai/dsh-skill@0.4.0-alpha.1`、`@deepseek-ai/dsh-tool-skill@0.4.0-alpha.1`、
+  `@deepseek-ai/schemastery@3.20.2-alpha.4`；新增 `pnpm-workspace.yaml` 记录依赖安装豁免清单。
+
+- **文档与门禁同步 0.4**：`README.md` / `README.zh.md` / `docs/compatibility.md` 更新到 0.4 区间；
+  `skills/using-superpowers/references/dsh-tools.md` 的核对基准更新为 `dsh-v0.4.0-alpha.1`；
+  `scripts/docs-sync.test.mjs` 的版本表/宿主判定 verdicts 与 `scripts/update-badges.test.mjs` 的徽章期望迁到 0.4 线。
+
+### Removed
+
+- **旧宿主兼容分支**：移除 `src/client.js` 中针对老形状快照（没有 `user`/`base` 分层字段的旧宿主/旧测试桩）的
+  `hasLayers` 回退，覆盖判定与修复操作直接按新版 `ConfigFormSnapshot` 契约读取 `snap.user` / `snap.base`；
+  客户端与配置韧性测试桩同步补全层字段。
+
 ## [8.1.10] - 2026-12-22
 
 ### Added
@@ -667,6 +691,9 @@
 
 上游 `v6.2.0` / `v6.1.x` / `v6.0.x` 等变更见上游仓库 Release Notes。上游 `package.json#version` 变更时，本仓库同步 bump。
 
+[Unreleased]: https://github.com/Wenaixi/dsh-superpower/compare/v8.2.0...HEAD
+[8.2.0]: https://github.com/Wenaixi/dsh-superpower/compare/v8.1.10...v8.2.0
+[8.1.10]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.10
 [8.1.9]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.9
 [8.1.8]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.8
 [8.1.7]: https://github.com/Wenaixi/dsh-superpower/releases/tag/v8.1.7
